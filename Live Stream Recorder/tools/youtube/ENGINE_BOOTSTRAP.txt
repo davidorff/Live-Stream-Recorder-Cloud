@@ -1,0 +1,13 @@
+YouTube dedicated engine bootstrap (V81)
+
+The packaged yt-dlp file is only a first-run bootstrap copy. On a fresh app setup, the
+application automatically fetches the official yt-dlp Nightly executable and Deno
+Windows x64 runtime, verifies the official SHA-256 values and executable versions,
+then installs the required pair with backup/rollback protection.
+
+After both required executables are present, startup does not query for newer releases.
+Future update checks occur only after the user clicks “YouTube 엔진 업데이트”; a
+confirmation is required before replacing an installed component.
+
+The stable tools\yt-dlp.exe used by non-YouTube streams and tools\ffmpeg.exe are not
+replaced by this updater. TLS certificate verification remains enabled.

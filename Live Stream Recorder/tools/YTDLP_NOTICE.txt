@@ -1,0 +1,13 @@
+Optional yt-dlp helper — user-triggered updates only
+
+LiveStream Recorder does NOT download, install, or replace yt-dlp.exe at startup.
+If tools\yt-dlp.exe already exists, it is used as-is. If it is absent or unusable,
+the application starts without a console prompt and uses the FFmpeg fallback where available.
+
+To check for and install the newest official yt-dlp.exe and FFmpeg, click the small
+"업데이트 확인" button beside the LiveStream Recorder title inside the app.
+The app compares versions, asks for confirmation, verifies downloaded files, then replaces
+only the approved files without creating backups (as requested).
+
+yt-dlp source: https://github.com/yt-dlp/yt-dlp/releases
+FFmpeg Essentials builds: https://www.gyan.dev/ffmpeg/builds/

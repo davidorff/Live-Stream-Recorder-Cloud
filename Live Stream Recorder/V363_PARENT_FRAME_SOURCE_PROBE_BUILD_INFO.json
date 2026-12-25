@@ -1,0 +1,21 @@
+{
+  "app_version": "V363",
+  "edge_bridge_version": "V363",
+  "edge_manifest_version": "0.52.98",
+  "feature": "parent-frame XHR response to Blob Worker AES-CBC input candidate correlation; direct one-byte HTTP feasibility probe",
+  "source_commit": "PENDING_GITHUB_HOSTED_CI",
+  "source_branch": "work/lsr-v363-parent-response-source-probe-20261225",
+  "validation": {
+    "javascript_python_syntax": "PENDING_GITHUB_HOSTED_CI",
+    "parent_frame_response_candidate_cache": "PENDING_GITHUB_HOSTED_CI",
+    "exact_document_and_unique_size_matching": "PENDING_GITHUB_HOSTED_CI",
+    "ambiguous_candidate_fail_closed": "PENDING_GITHUB_HOSTED_CI",
+    "direct_one_byte_range_probe": "PENDING_GITHUB_HOSTED_CI",
+    "browser_mse_payload_capture": "DISABLED",
+    "worker_decrypted_payload_capture": "DISABLED",
+    "mse_size_display": "DISABLED",
+    "cdp": "PROHIBITED",
+    "real_user_pc_probe": "NOT_TESTED",
+    "complete_independent_recording": "NOT_IMPLEMENTED_NOT_TESTED"
+  }
+}

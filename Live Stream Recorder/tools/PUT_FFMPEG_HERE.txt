@@ -1,0 +1,4 @@
+FFmpeg is included in this V78 full package.
+Expected executable: tools\ffmpeg.exe
+If the file is missing or damaged, restore it by extracting the original V78 full ZIP again.
+The YouTube-only engine is separate and is installed/updated on first run from official GitHub releases.

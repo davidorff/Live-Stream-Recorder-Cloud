@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "last_success": 1793396202.972033,
+  "yt_dlp_tag": "2026.10.29.232701",
+  "yt_dlp_version": "2026.10.29.232701",
+  "yt_dlp_sha256": "738eb6db13e9f7887924c6857306999ff674ee4fa74cb38879ed8dacc1c137b6",
+  "yt_dlp_release_asset_sha256": "738eb6db13e9f7887924c6857306999ff674ee4fa74cb38879ed8dacc1c137b6",
+  "deno_tag": "2.9.8",
+  "deno_version": "2.9.8",
+  "deno_sha256": "924397800533d3eb0ed0c889b20ad70e18b970d93acd8135bc043f425e528266",
+  "deno_release_zip_sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
+  "ejs": "yt-dlp official PyInstaller bundle (yt-dlp-ejs included)"
+}

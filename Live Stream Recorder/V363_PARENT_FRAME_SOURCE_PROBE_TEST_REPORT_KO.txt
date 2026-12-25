@@ -1,0 +1,22 @@
+Live Stream Recorder V363 Parent-frame Response Source Probe
+
+상태: PENDING_GITHUB_HOSTED_CI
+버전: V363 / Edge Bridge 0.52.98
+브랜치: work/lsr-v363-parent-response-source-probe-20261225
+
+목표:
+- Player iframe의 XHR 응답을 Blob Worker AES-CBC 복호화 입력과 연결해, Worker 내부에서 URL을 관측하지 못하는 V362의 경로 누락을 보완합니다.
+- 동일 tab/frame/document 안의 최근 응답 중 같은 크기의 URL 후보가 유일할 때만 한 바이트 direct HTTP probe를 수행합니다.
+
+보안·정책:
+- URL cache는 프로세스 RAM에서 최대 5초, 최대 256개 항목으로 제한합니다.
+- URL·signed query·Cookie·Authorization·AES key·body/payload는 로그나 디스크에 기록하지 않습니다.
+- 응답 크기 일치는 본문 동일성 증명이 아니며, 후보가 여러 개면 실행하지 않습니다.
+- MSE append payload / Worker decrypted payload capture / MSE size display / deferred MSE recovery는 비활성 상태입니다.
+- CDP 사용 금지. HTTP 403 변환 및 fragment skip 금지.
+
+검증 상태:
+- GitHub-hosted CI: PENDING
+- 실제 사용자 PC에서 HTTP 200/206 one-byte probe: NOT_TESTED
+- 전체 회차 독립 다운로드 및 완성 MP4: NOT_IMPLEMENTED_NOT_TESTED
+- 복구 시도 한도: 2회 중 2회차(최종 시도)

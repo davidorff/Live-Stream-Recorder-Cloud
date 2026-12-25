@@ -1,0 +1,92 @@
+{
+  "manifest_version": 3,
+  "name": "LiveStream Recorder Bridge V363",
+  "version": "0.52.98",
+  "description": "V363 correlates exact-document parent-frame XHR responses to Worker AES-CBC inputs for a memory-only direct one-byte probe; no browser payload capture and no CDP.",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "tabs",
+    "cookies",
+    "webNavigation",
+    "nativeMessaging",
+    "offscreen",
+    "tabCapture",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "player_network_trace_bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "https://youtube.com/*",
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://music.youtube.com/*",
+        "https://tv.youtube.com/*",
+        "https://youtu.be/*",
+        "https://www.youtube-nocookie.com/*",
+        "https://youtube-nocookie.com/*"
+      ],
+      "js": [
+        "youtube_page.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.goststream.com/*",
+        "http://*.goststream.com/*"
+      ],
+      "js": [
+        "webrtc_bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "page_title.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApVpnPxII7+LCTIr+EoT+heC2WSzd2NKcXuRvMMi2xztob0sQ2uUVMRshe4aLD7ZY63BYNtCx1oumltyBp4lj+BFJq/LHZs59HNpWfJlkF+S5nCjEW4yPG/wkP3rEzM8TXsZX5Lq+3tSy9rYR5axJe4k0vbXhPprwMRCSM6EZooCaUHW7J39zVmmlz9LRHFPo8MR1uS2i+gssURX7K5znpFC8nthmmHivNM2t9pSHdWHEqeBJGSrNS7fdBMj+T+af+2R87g0XqjePonlCyYYgYxsY7UcQ2zE2Wzi1D+Ue9a1CUVMzWhIySVhbUvWZUo5G1tglK3q3f4R1SOYk1yCkyQIDAQAB",
+  "icons": {
+    "16": "icons/normal16.png",
+    "32": "icons/normal32.png",
+    "48": "icons/normal48.png",
+    "128": "icons/normal128.png"
+  },
+  "action": {
+    "default_title": "Live Stream Recorder Bridge V363",
+    "default_icon": {
+      "16": "icons/normal16.png",
+      "32": "icons/normal32.png",
+      "48": "icons/normal48.png",
+      "128": "icons/normal128.png"
+    }
+  }
+}

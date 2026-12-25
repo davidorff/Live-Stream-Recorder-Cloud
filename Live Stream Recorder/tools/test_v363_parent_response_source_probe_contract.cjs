@@ -1,0 +1,26 @@
+const fs=require("fs");
+const path=require("path");
+const root=path.resolve(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const app=read("app.py");
+const context=read("hls_browser_context.py");
+const background=read("edge_extension/background.js");
+const manifest=JSON.parse(read("edge_extension/manifest.json"));
+function ok(value,message){if(!value)throw new Error("V363 contract failed: "+message);}
+ok(app.includes('APP_VERSION = "V363"'),"desktop version V363");
+ok(app.includes("BROWSER_PLAYER_WORKER_SOURCE_URL_CACHE_V363.match"),"app matches transient parent-frame response candidates");
+ok(app.includes('source_version == "V363"'),"V363 candidate requests use the separate validation branch");
+ok(app.includes("HLS_WORKER_SOURCE_V363_CANDIDATE_REJECTED"),"ambiguous or stale candidates are rejected");
+ok(app.includes("HLS_WORKER_SOURCE_DIRECT_PROBE_V363"),"direct probe reports V363 result");
+ok(context.includes("class BrowserPlayerWorkerSourceUrlCacheV363"),"bounded RAM-only URL cache exists");
+ok(context.includes('"status": "unique-exact-document-response-size"'),"unique exact-document response-size status is explicit");
+ok(context.includes("age > age_limit"),"source candidate freshness is bounded");
+ok(context.includes("key[:3] != (tab, frame, document)"),"candidate matching requires exact tab/frame/document");
+ok(context.includes("if len(distinct) != 1:"),"ambiguous same-size sources fail closed");
+ok(background.includes("source_url:candidateUrl"),"network observer forwards transient source URL to loopback only");
+ok(background.includes('source_version:"V363"'),"AES-CBC decrypt-call triggers V363 source probe");
+ok(background.includes('document_id:String(sender.documentId).slice(0,256)'),"exact document ID is included in probe request");
+ok(app.includes("source_url_logged=False; signed_url_logged=False"),"signed source URL is never logged");
+ok(!manifest.permissions.includes("debugger")&&!background.includes("chrome.debugger"),"no CDP");
+ok(app.includes("payload_read=False; payload_saved=False")&&app.includes("payload capture disabled in V362"),"browser payload capture remains disabled");
+console.log("V363 parent-frame response source correlation, exact-document candidate cache, direct one-byte probe and no-payload policy: PASS");

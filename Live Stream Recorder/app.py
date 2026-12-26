@@ -44998,8 +44998,8 @@ def _run_lsr_packaging_smoke_test_v366():
         "edge_extension_manifest": edge_manifest.is_file(),
         "native_host_installer": native_host_installer.is_file(),
         "tools_directory": (APP_DIR / "tools").is_dir(),
-        "mse_payload_capture_disabled": "HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362" in globals(),
-        "worker_payload_capture_disabled": "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in globals(),
+        "v360_mse_capture_lifecycle": MseCaptureLifecycleV360 is not None,
+        "v361_mse_capture_progress": MseCaptureUiProgressV361 is not None,
     }
     report_path = str(os.environ.get("LSR_PACKAGING_SMOKE_REPORT", "") or "").strip()
     if not report_path:

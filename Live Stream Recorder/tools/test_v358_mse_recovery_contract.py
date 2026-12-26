@@ -63,7 +63,7 @@ class V358MseRecoveryContractTests(unittest.TestCase):
             cursor += len(marker)
         self.assertGreaterEqual(len(positions), 2)
         for start in positions:
-            end = APP.find("\\n            return", start)
+            end = APP.find(chr(10) + "            return", start)
             self.assertGreater(end, start)
             route_block = APP[start:end]
             self.assertIn("payload_read=False", route_block)

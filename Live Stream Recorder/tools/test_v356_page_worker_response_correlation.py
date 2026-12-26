@@ -166,7 +166,7 @@ class V356PageWorkerResponseCorrelationTests(unittest.TestCase):
         worker = (PROJECT_ROOT / "edge_extension" / "blob_worker_webcrypto_metadata_main.js").read_text(encoding="utf-8")
         manifest = (PROJECT_ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8")
         background = (PROJECT_ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V367"', app)
+        self.assertIn('APP_VERSION = "V368"', app)
         # Current app architecture stores bounded response metadata here; the strict
         # V356 page/frame correlation matcher remains implemented and covered above in
         # HlsBrowserContextCache rather than being called through the old app-level API.

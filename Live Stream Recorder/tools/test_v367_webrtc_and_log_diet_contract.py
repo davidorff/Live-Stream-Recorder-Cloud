@@ -89,7 +89,7 @@ class SourceContractTests(unittest.TestCase):
         cls.background = (ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
 
     def test_manifest_injects_main_world_hook_early_and_in_every_frame(self):
-        self.assertEqual(self.manifest["version"], "0.54.0")
+        self.assertEqual(self.manifest["version"], "0.55.0")
         entries = [
             item for item in self.manifest["content_scripts"]
             if "webrtc_page_main.js" in item.get("js", [])
@@ -142,8 +142,8 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn('pageStatus("offscreen_required"', self.main)
         self.assertIn("WEBRTC_MEDIA_START_THRESHOLD_BYTES", self.main)
         self.assertIn("startRamOnRunningApp", self.background)
-        self.assertIn('const HLS_BRIDGE_VERSION = "V367";', self.background)
-        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";', self.background)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V368";', self.background)
+        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0";', self.background)
         self.assertNotIn("chrome.debugger", self.background)
         self.assertNotIn("debugger", self.manifest.get("permissions", []))
 

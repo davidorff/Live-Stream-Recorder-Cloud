@@ -89,7 +89,14 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
-APP_DIR = Path(__file__).resolve().parent
+# A frozen EXE keeps writable state/tools beside the executable, while immutable
+# Python resources are loaded from PyInstaller's extracted resource directory.
+if getattr(sys, "frozen", False):
+    APP_DIR = Path(sys.executable).resolve().parent
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR)).resolve()
+else:
+    APP_DIR = Path(__file__).resolve().parent
+    RESOURCE_DIR = APP_DIR
 APP_VERSION = "V366"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
@@ -265,11 +272,11 @@ def audit_install_directory():
 # Use an app-bundled Mozilla CA bundle for the on-demand updater. This avoids
 # platform-specific stale/expired certificates in Python/Windows stores while
 # preserving strict certificate-chain and hostname verification.
-UPDATE_CA_BUNDLE = APP_DIR / "certs" / "cacert.pem"
+UPDATE_CA_BUNDLE = RESOURCE_DIR / "certs" / "cacert.pem"
 UPDATE_CA_BUNDLE_VERSION = "certifi 2026.05.20"
 # Ship urllib3 locally so HLS segments can reuse HTTP connections without requiring
 # users to install a separate Python package.
-_VENDOR_DIR = APP_DIR / "vendor"
+_VENDOR_DIR = RESOURCE_DIR / "vendor"
 if _VENDOR_DIR.is_dir() and str(_VENDOR_DIR) not in sys.path:
     sys.path.insert(0, str(_VENDOR_DIR))
 try:
@@ -36132,7 +36139,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             time.sleep(1.5)
             if not DENO_YOUTUBE.is_file():
                 raise RuntimeError("dedicated-HLS Deno runtime is unavailable")
-            worker_bundle = APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
+            worker_bundle = RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
             if not worker_bundle.is_file():
                 raise RuntimeError("dedicated-HLS remux worker is unavailable")
             from hls_engine import DedicatedHlsTsRecorder, MpegTsInspector
@@ -36345,7 +36352,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 output_path=None,
                 stop_event=probe_stop,
                 deno_path=DENO_YOUTUBE,
-                worker_bundle=APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js",
+                worker_bundle=RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js",
                 opener_factory=build_verified_media_opener,
                 log=lambda event, detail: hls_diag(event, refreshed_url, detail),
                 requested_height=requested_height,
@@ -36539,7 +36546,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             if not DENO_YOUTUBE.is_file():
                 recovery_error = "bundled-deno-runtime-not-found"
                 break
-            worker_bundle = APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
+            worker_bundle = RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
             if not worker_bundle.is_file():
                 recovery_error = "bundled-hls-remux-worker-not-found"
                 break
@@ -38453,7 +38460,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     return False, "manual-stop-during-reconnect-backoff"
                 if not DENO_YOUTUBE.is_file():
                     raise RuntimeError("dedicated-HLS Deno runtime is unavailable")
-                worker_bundle = APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
+                worker_bundle = RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
                 if not worker_bundle.is_file():
                     raise RuntimeError("dedicated-HLS remux worker is unavailable")
 
@@ -38995,7 +39002,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     diagnostic_capture_id=f"{diagnostic_capture_id[:18]}-d{session_number:02d}",
                     stop_event=rec["stop_event"],
                     deno_path=DENO_YOUTUBE,
-                    worker_bundle=APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js",
+                    worker_bundle=RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js",
                     opener_factory=build_verified_media_opener,
                     log=lambda event, detail: hls_diag(event, capture_url, detail),
                     requested_height=requested_height,
@@ -39702,7 +39709,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     _v198_engine_error = "selected-program-index-cannot-be-mapped-to-master-height"
                 elif not DENO_YOUTUBE.is_file():
                     _v198_engine_error = "bundled-deno-runtime-not-found"
-                elif not (APP_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js").is_file():
+                elif not (RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js").is_file():
                     _v198_engine_error = "bundled-hls-remux-worker-not-found"
                 else:
                     _v198_engine_context = dict(_initial_stream)
@@ -44976,7 +44983,46 @@ def main():
                  f"alive_non_daemon_threads={','.join(remaining_non_daemon) or 'none'}")
 
 
+def _run_lsr_packaging_smoke_test_v366():
+    """Headless smoke test for the frozen V366 executable; never starts recording."""
+    worker_bundle = RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"
+    edge_manifest = APP_DIR / "edge_extension" / "manifest.json"
+    native_host_installer = APP_DIR / "Install_RAM_NativeHost.ps1"
+    checks = {
+        "frozen_executable": bool(getattr(sys, "frozen", False)),
+        "resource_directory": Path(getattr(sys, "_MEIPASS", "")).is_dir(),
+        "app_directory": APP_DIR.is_dir(),
+        "ca_bundle": UPDATE_CA_BUNDLE.is_file(),
+        "vendored_urllib3": bool(_VENDOR_DIR.is_dir() and _HLS_POOL_AVAILABLE and _hls_urllib3 is not None),
+        "hls_worker_bundle": worker_bundle.is_file(),
+        "edge_extension_manifest": edge_manifest.is_file(),
+        "native_host_installer": native_host_installer.is_file(),
+        "tools_directory": (APP_DIR / "tools").is_dir(),
+        "mse_payload_capture_disabled": "HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362" in globals(),
+        "worker_payload_capture_disabled": "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in globals(),
+    }
+    report_path = str(os.environ.get("LSR_PACKAGING_SMOKE_REPORT", "") or "").strip()
+    if not report_path:
+        report_path = str(Path(tempfile.gettempdir()) / "lsr-v366-packaging-smoke-test.json")
+    report = {
+        "version": APP_VERSION,
+        "app_dir": str(APP_DIR),
+        "resource_dir": str(RESOURCE_DIR),
+        "checks": checks,
+        "passed": all(checks.values()),
+    }
+    try:
+        Path(report_path).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as exc:
+        return 2
+    return 0 if report["passed"] else 1
+
+
 if __name__ == "__main__":
+    try:
+        main()if __name__ == "__main__":
+    if "--lsr-packaging-smoke-test" in sys.argv:
+        raise SystemExit(_run_lsr_packaging_smoke_test_v366())
     try:
         main()
     finally:

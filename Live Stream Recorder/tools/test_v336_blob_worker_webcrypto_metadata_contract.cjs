@@ -14,8 +14,13 @@ const vm = require("node:vm");
   const background = fs.readFileSync(path.join(extension, "background.js"), "utf8");
   const app = fs.readFileSync(path.join(root, "app.py"), "utf8");
   const manifest = JSON.parse(fs.readFileSync(path.join(extension, "manifest.json"), "utf8"));
-  assert.ok(!manifest.content_scripts.some(row=>row.world==="MAIN"),
-    "MAIN-world observers must be dynamically injected only for the exact media frame");
+  const mainWorldHooks = manifest.content_scripts.filter(row => row.world === "MAIN");
+  assert.equal(mainWorldHooks.length, 1, "only the narrowly-scoped WebRTC hook may run statically in MAIN world");
+  const webrtcMain = mainWorldHooks[0];
+  assert.deepEqual(webrtcMain.js, ["webrtc_page_main.js"], "only the WebRTC peer hook may be registered in MAIN world");
+  assert.deepEqual(webrtcMain.matches, ["https://*.goststream.com/*", "http://*.goststream.com/*"], "MAIN hook is restricted to Goststream hosts");
+  assert.equal(webrtcMain.run_at, "document_start", "WebRTC hook must observe RTCPeerConnection construction before page initialization");
+  assert.equal(webrtcMain.all_frames, true, "WebRTC hook covers the player iframe");
   assert.ok(manifest.content_scripts.some(row=>row.world==="ISOLATED"&&row.js.includes("player_network_trace_bridge.js")));
   assert.ok(background.includes('"worker_url_diagnostics_main.js"')&&
     background.includes('"blob_worker_webcrypto_metadata_main.js"')&&

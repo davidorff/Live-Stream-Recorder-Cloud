@@ -1,0 +1,19 @@
+Live Stream Recorder V367 변경사항
+
+1. WebRTC 감지 연결
+- 기존 webrtc_page_main.js를 Goststream 프레임의 MAIN world/document_start/all_frames에 등록. Edge Bridge identity: V367 / manifest 0.54.0.
+- 격리 영역의 webrtc_bridge.js는 유지하고, MAIN-world HELLO/ACK 재시도로 주입 성공 여부 확인.
+- main_script_booted → peer_created → stream_url_found → track_received → track_ready → bridge_started 단계 기록.
+- 진단은 호스트/프레임/상태/식별자 존재 여부만 기록. SDP, 전체 URL, 쿠키, 토큰, 키, 미디어 데이터는 기록하지 않음.
+
+2. 진단 로그 용량 절감
+- 성공한 image/font/stylesheet/ping의 response-headers/response-complete 진단 줄만 저장하지 않고 유형별 합계로 종료 시 집계.
+- 네트워크 오류, XHR, media, websocket, script 및 모든 다른 이벤트는 기록 유지.
+- 모든 네트워크 이벤트 수신 및 HLS/Worker 캐시 반영은 원래대로 수행.
+- 반복되는 개인정보 보호 플래그는 privacy=metadata-only로 축약하고 세션 시작 시 상세 정책을 한 번 기록.
+
+3. 보존
+- CDP chrome.debugger 사용하지 않음.
+- MSE 원본 페이로드 캡처 비활성화 유지.
+- HLS/Worker/MSE/V360 복구 및 WebRTC Offscreen 녹화 경로 변경 없음.
+- 사용자 파일/설정/녹화/실패 복구자료 삭제 기능 추가 없음.

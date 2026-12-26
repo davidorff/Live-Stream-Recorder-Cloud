@@ -166,7 +166,7 @@ class V356PageWorkerResponseCorrelationTests(unittest.TestCase):
         worker = (PROJECT_ROOT / "edge_extension" / "blob_worker_webcrypto_metadata_main.js").read_text(encoding="utf-8")
         manifest = (PROJECT_ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8")
         background = (PROJECT_ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V366"', app)
+        self.assertIn('APP_VERSION = "V367"', app)
         # Current app architecture stores bounded response metadata here; the strict
         # V356 page/frame correlation matcher remains implemented and covered above in
         # HlsBrowserContextCache rather than being called through the old app-level API.
@@ -177,8 +177,8 @@ class V356PageWorkerResponseCorrelationTests(unittest.TestCase):
         self.assertIn("workerSourceEvidenceV355", worker)
         self.assertIn("sanitize_worker_source_v355", app)
         self.assertIn("HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362", app)
-        self.assertIn('"0.53.0"', manifest)
-        self.assertIn('"LiveStream Recorder Bridge V365"', manifest)
+        self.assertIn('"0.54.0"', manifest)
+        self.assertIn('"LiveStream Recorder Bridge V367"', manifest)
         self.assertNotIn("chrome.debugger", app)
         self.assertNotIn('"debugger"', manifest)
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V365",
-  "version": "0.53.0",
-  "description": "V365 aligns exact-document Worker-source candidate matching with its bounded 20-second cache; no CDP or payload capture.",
+  "name": "LiveStream Recorder Bridge V367",
+  "version": "0.54.0",
+  "description": "V367 injects the WebRTC peer observer in MAIN world at document_start; no CDP debugger or media-payload capture.",
   "permissions": [
     "webRequest",
     "storage",
@@ -56,6 +56,18 @@
         "http://*.goststream.com/*"
       ],
       "js": [
+        "webrtc_page_main.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.goststream.com/*",
+        "http://*.goststream.com/*"
+      ],
+      "js": [
         "webrtc_bridge.js"
       ],
       "run_at": "document_start",
@@ -81,7 +93,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "LiveStream Recorder Bridge V365",
+    "default_title": "LiveStream Recorder Bridge V367",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

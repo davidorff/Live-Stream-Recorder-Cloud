@@ -1,0 +1,372 @@
+name: LSR V367 WebRTC MAIN-world and diagnostic log diet
+
+on:
+  push:
+    branches:
+      - work/lsr-v367-webrtc-mainworld-log-diet-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v367-webrtc-mainworld-log-diet
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout V367 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify source scope and protected feature baseline
+        shell: bash
+        env:
+          BASE_SHA: 330ad6b1ad0c2479b1fe5bb31b402d90d9202e0e
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          base = "330ad6b1ad0c2479b1fe5bb31b402d90d9202e0e"
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", base, "HEAD"], text=True
+          ).splitlines())
+          allowed = {
+              ".github/workflows/lsr-v367-webrtc-mainworld-log-diet.yml",
+              "Live Stream Recorder/app.py",
+              "Live Stream Recorder/edge_extension/background.js",
+              "Live Stream Recorder/edge_extension/manifest.json",
+              "Live Stream Recorder/edge_extension/webrtc_bridge.js",
+              "Live Stream Recorder/edge_extension/webrtc_page_main.js",
+              "Live Stream Recorder/hls_diagnostic_policy_v367.py",
+              "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
+              "Live Stream Recorder/tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "Live Stream Recorder/tools/test_v333_player_response_header_trace_contract.cjs",
+              "Live Stream Recorder/tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "Live Stream Recorder/tools/test_v335_blob_worker_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v337_mse_append_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
+              "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "Live Stream Recorder/tools/test_v363_parent_response_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v362_worker_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "Live Stream Recorder/tools/test_v364_response_complete_refresh_contract.cjs",
+              "Live Stream Recorder/tools/test_v365_worker_source_freshness_contract.cjs",
+              "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "Live Stream Recorder/V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
+              "Live Stream Recorder/V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
+              "Live Stream Recorder/V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt",
+              "Live Stream Recorder/V367_WEBRTC_LOG_DIET_PATCH_README_KO.txt",
+          }
+          if changed != allowed:
+              raise SystemExit(
+                  f"Changed-path scope mismatch: missing={sorted(allowed-changed)} "
+                  f"extra={sorted(changed-allowed)}"
+              )
+
+          root = Path("Live Stream Recorder")
+          app = (root / "app.py").read_text(encoding="utf-8")
+          policy = (root / "hls_diagnostic_policy_v367.py").read_text(encoding="utf-8")
+          manifest = json.loads((root / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
+          bridge = (root / "edge_extension" / "webrtc_bridge.js").read_text(encoding="utf-8")
+          main = (root / "edge_extension" / "webrtc_page_main.js").read_text(encoding="utf-8")
+          background = (root / "edge_extension" / "background.js").read_text(encoding="utf-8")
+
+          assert 'APP_VERSION = "V367"' in app
+          assert manifest["name"] == "LiveStream Recorder Bridge V367"
+          assert manifest["version"] == "0.54.0"
+          assert "debugger" not in manifest.get("permissions", [])
+          assert "chrome.debugger" not in background
+          assert 'const HLS_BRIDGE_VERSION = "V367";' in background
+          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";' in background
+          main_entries = [x for x in manifest["content_scripts"] if "webrtc_page_main.js" in x.get("js", [])]
+          bridge_entries = [x for x in manifest["content_scripts"] if "webrtc_bridge.js" in x.get("js", [])]
+          assert len(main_entries) == len(bridge_entries) == 1
+          assert main_entries[0].get("world") == "MAIN"
+          assert main_entries[0].get("run_at") == "document_start"
+          assert main_entries[0].get("all_frames") is True
+          assert bridge_entries[0].get("world") == "ISOLATED"
+          assert "HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          assert "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          for stage in ("main_script_booted", "peer_created", "stream_url_found", "track_received"):
+              assert stage in main
+          assert "mainWorldBootConfirmed" in bridge
+          assert "_BROWSER_PLAYER_NETWORK_LOG_DIET_V367.process(" in app
+          assert "_STATIC_TYPES" in policy
+          assert "actual_network_events_processed=True" in policy
+          print("V367 source scope, WebRTC wiring, no-CDP policy and payload-capture guard: PASS")
+          PY
+
+      - name: Validate Python and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="Live Stream Recorder"
+          python -m py_compile \
+            "$root/app.py" \
+            "$root/hls_diagnostic_policy_v367.py" \
+            "$root/hls_runtime_policy_v366.py" \
+            "$root/hls_diagnostic_compaction.py" \
+            "$root/hls_browser_context.py" \
+            "$root/hls_engine/single_mp4.py" \
+            "$root/tools/test_v367_webrtc_and_log_diet_contract.py" \
+            "$root/tools/test_v356_page_worker_response_correlation.py" \
+            "$root/tools/test_v357_failed_ytdlp_stage_preservation.py" \
+            "$root/tools/test_v358_mse_recovery_contract.py" \
+            "$root/tools/test_v352_detected_start_filename_mse_contract.py" \
+            "$root/tools/test_v366_evidence_ttl_youtube_backoff.py" \
+            "$root/tools/test_v365_fmp4_overlap_log_diet.py" \
+            "$root/tools/test_v263_log_diet.py"
+          for file in "$root"/edge_extension/*.js; do node --check "$file"; done
+          for file in "$root"/tools/*.cjs; do node --check "$file"; done
+
+      - name: Run V367 WebRTC and diagnostic log-diet contracts
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: python tools/test_v367_webrtc_and_log_diet_contract.py
+
+      - name: Run V366/V365 and inherited log-diet regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v366_evidence_ttl_youtube_backoff.py
+          python tools/test_v365_fmp4_overlap_log_diet.py
+          python tools/test_v348_shift_delete_log_diet.py
+          PYTHONPATH=. python tools/test_v263_log_diet.py
+
+      - name: Run inherited HLS, Worker, MSE and evidence regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v356_page_worker_response_correlation.py
+          python tools/test_v357_failed_ytdlp_stage_preservation.py
+          python tools/test_v358_mse_lossless_recovery.py
+          python tools/test_v358_mse_recovery_contract.py
+          python tools/test_v360_mse_capture_lifecycle.py
+          python tools/test_v361_mse_capture_ui_progress.py
+          python tools/test_v363_worker_source_url_cache.py
+          python tools/test_v364_response_complete_refresh.py
+          python tools/test_v365_worker_source_freshness_window.py
+          python tools/test_v350_direct_range_progress_contract.py
+          python tools/test_v352_detected_start_filename_mse_contract.py
+
+      - name: Run inherited Edge bridge and Worker contract regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            tools/test_v332_player_trace_frame_identity_contract.cjs \
+            tools/test_v333_player_response_header_trace_contract.cjs \
+            tools/test_v334_webrequest_completion_listener_filter_contract.cjs \
+            tools/test_v335_blob_worker_metadata_contract.cjs \
+            tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs \
+            tools/test_v337_mse_append_metadata_contract.cjs \
+            tools/test_v350_universal_observer_scope_contract.cjs \
+            tools/test_v351_proactive_worker_key_replay_contract.cjs \
+            tools/test_v353_lossless_mse_worker_capture_contract.cjs \
+            tools/test_v362_worker_source_probe_contract.cjs \
+            tools/test_v363_parent_response_source_probe_contract.cjs \
+            tools/test_v364_response_complete_refresh_contract.cjs \
+            tools/test_v365_worker_source_freshness_contract.cjs; do
+            echo "RUN $test"
+            node "$test"
+          done
+
+      - name: Build V367 source overlay ZIP and verify allowlist, CRC and SHA-256
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive_name = "LiveStream-Recorder-V367-WebRTC-MAINWorld-Log-Diet-Source-Overlay.zip"
+          archive = temp / archive_name
+          allow = [
+              "app.py",
+              "edge_extension/manifest.json",
+              "edge_extension/background.js",
+              "edge_extension/webrtc_bridge.js",
+              "edge_extension/webrtc_page_main.js",
+              "tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "tools/test_v333_player_response_header_trace_contract.cjs",
+              "tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "tools/test_v335_blob_worker_metadata_contract.cjs",
+              "tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs",
+              "tools/test_v337_mse_append_metadata_contract.cjs",
+              "tools/test_v350_universal_observer_scope_contract.cjs",
+              "tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "tools/test_v363_parent_response_source_probe_contract.cjs",
+              "tools/test_v362_worker_source_probe_contract.cjs",
+              "tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "tools/test_v364_response_complete_refresh_contract.cjs",
+              "tools/test_v365_worker_source_freshness_contract.cjs",
+              "hls_diagnostic_policy_v367.py",
+              "tools/test_v367_webrtc_and_log_diet_contract.py",
+              "tools/test_v352_detected_start_filename_mse_contract.py",
+              "tools/test_v358_mse_recovery_contract.py",
+              "tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "tools/test_v356_page_worker_response_correlation.py",
+              "V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
+              "V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
+              "V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt",
+              "V367_WEBRTC_LOG_DIET_PATCH_README_KO.txt",
+          ]
+          for relative in allow:
+              if not (root / relative).is_file():
+                  raise SystemExit(f"Missing source overlay file: {relative}")
+
+          info_path = root / "V367_WEBRTC_LOG_DIET_BUILD_INFO.json"
+          info = json.loads(info_path.read_text(encoding="utf-8"))
+          info["source_commit"] = os.environ["GITHUB_SHA"]
+          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["validation"] = {
+              "python_javascript_syntax": "PASS",
+              "v367_webrtc_and_log_diet_contracts": "PASS",
+              "v366_v365_and_inherited_log_diet": "PASS",
+              "v356_to_v365_hls_worker_mse_and_evidence": "PASS",
+              "v332_to_v365_edge_bridge_worker_contracts": "PASS",
+              "source_scope_allowlist": "PASS",
+              "source_zip_allowlist_crc_sha256": "PASS",
+              "draft_release_digest": "PENDING",
+              "real_user_pc_webrtc_recording": "NOT_TESTED"
+          }
+          info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          report_path = root / "V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt"
+          report = report_path.read_text(encoding="utf-8")
+          report = report.replace("상태: PENDING_GITHUB_HOSTED_ACTIONS", "상태: PASS (GitHub-hosted Actions, ubuntu-24.04)")
+          report += (
+              "\nGitHub-hosted 검증: V367 계약, Python/JavaScript 구문, V366/V365, "
+              "V356~V365 HLS/Worker/MSE/증거 회귀, V332~V365 Edge 회귀, ZIP CRC/SHA-256: PASS.\n"
+              "Edge 실제 WebRTC 재생·녹화: NOT TESTED (사용자 PC 실기기 검증 필요).\n"
+              "CDP debugger: NOT USED. MSE raw payload capture: DISABLED.\n"
+          )
+          report_path.write_text(report, encoding="utf-8")
+
+          with tempfile.TemporaryDirectory(prefix="lsr-v367-overlay-", dir=temp) as work:
+              stage = Path(work) / "Live Stream Recorder"
+              for relative in allow:
+                  destination = stage / relative
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes((root / relative).read_bytes())
+              with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+                  for item in sorted(stage.rglob("*")):
+                      if item.is_file():
+                          bundle.write(item, item.relative_to(stage.parent).as_posix())
+
+          expected = {"Live Stream Recorder/" + item for item in allow}
+          with zipfile.ZipFile(archive) as bundle:
+              actual = set(bundle.namelist())
+              if actual != expected:
+                  raise SystemExit(f"ZIP allowlist mismatch: extra={sorted(actual-expected)} missing={sorted(expected-actual)}")
+              bad = bundle.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive_name + ".sha256")).write_text(f"{digest}  {archive_name}\n", encoding="ascii")
+          print("V367_OVERLAY_ZIP_SHA256=" + digest)
+          print("V367_OVERLAY_ZIP_BYTES=" + str(archive.stat().st_size))
+          PY
+
+      - name: Create or update GitHub Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V367-WebRTC-MAINWorld-Log-Diet-Source-Overlay.zip"
+          tag="lsr-v367-webrtc-mainworld-log-diet-20261226"
+          title="Live Stream Recorder V367 WebRTC MAIN-world and diagnostic log diet"
+          notes="$RUNNER_TEMP/v367-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V367 source overlay, based on the retained V366 desktop app and V365 Edge bridge.
+
+          WebRTC:
+          - Inject the existing WebRTC page observer in MAIN world at document_start for Goststream frames.
+          - Keep the isolated extension bridge and add a bounded HELLO/ACK readiness handshake.
+          - Record safe metadata stages from main-world boot through peer creation, remote track, stream identifier, track_ready and bridge polling.
+          - Never log SDP, complete stream URLs, cookies, tokens, key material or media payload.
+
+          Diagnostic log diet:
+          - Suppress only successful image/font/stylesheet/ping response header/completion log lines.
+          - Keep all errors and all XHR, media, websocket, script and other diagnostics.
+          - Compact repeated privacy flags and emit per-resource aggregate counts.
+          - Network event handling, cache updates, detection and recording remain unchanged.
+
+          Preservation: no chrome.debugger / CDP; MSE raw payload capture remains disabled; HLS/Worker/MSE/V360 and Offscreen recording paths are retained.
+          Real Edge/WebRTC recording on the user's PC has not been tested by cloud CI.
+          EOF
+
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          printf '%s\n' "$release_json"

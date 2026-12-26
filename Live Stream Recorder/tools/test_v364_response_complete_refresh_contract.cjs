@@ -9,7 +9,7 @@ const manifest = JSON.parse(read("edge_extension/manifest.json"));
 function ok(value, message) {
   if (!value) throw new Error("V365 retained response-complete refresh contract failed: " + message);
 }
-ok(app.includes('APP_VERSION = "V367"'), "desktop successor version");
+ok(app.includes('APP_VERSION = "V368"'), "desktop successor version");
 ok(context.includes("def touch("), "exact cache touch method exists");
 ok(context.includes('row.get("frame_document_id")') && context.includes('row.get("url_sha256")'), "touch is bound to URL and exact document");
 ok(context.includes('row["last_seen"] = max(current,'), "touch advances freshness without replacing row");
@@ -20,10 +20,10 @@ ok(app.includes('elif event_name == "response-complete"'), "completion event ref
 ok(app.includes("hls_browser_context_refreshed="), "completion refresh is reported");
 ok(app.includes("max_age_seconds=20.0"), "Worker match aligns with bounded candidate TTL");
 ok(background.includes('(eventName === "response-headers" || eventName === "response-complete")'), "background forwards exact URL at both stages");
-ok(background.includes('const HLS_BRIDGE_VERSION = "V367"'), "bridge identity version");
-ok(background.includes('const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0"'), "bridge manifest identity version");
-ok(manifest.version === "0.54.0" && manifest.name === "LiveStream Recorder Bridge V367", "manifest version");
-ok(manifest.action.default_title === "LiveStream Recorder Bridge V367", "manifest action title");
+ok(background.includes('const HLS_BRIDGE_VERSION = "V368"'), "bridge identity version");
+ok(background.includes('const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0"'), "bridge manifest identity version");
+ok(manifest.version === "0.55.0" && manifest.name === "LiveStream Recorder Bridge V368", "manifest version");
+ok(manifest.action.default_title === "LiveStream Recorder Bridge V368", "manifest action title");
 ok(!manifest.permissions.includes("debugger") && !background.includes("chrome.debugger"), "CDP remains absent");
 ok(app.includes("HLS_WORKER_SOURCE_V363_CANDIDATE_REJECTED"), "ambiguous candidates fail closed");
 ok(app.includes("HLS_WORKER_SOURCE_DIRECT_PROBE_V363"), "inherited one-byte probe remains");

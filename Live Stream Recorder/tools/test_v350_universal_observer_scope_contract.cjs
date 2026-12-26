@@ -70,7 +70,7 @@ assert.ok(background.includes("request_headers: browserContextAllowed ? safeMedi
 assert.ok(background.includes("const rawRequestCookie = recordingFrame && knownMediaPath"));
 assert.ok(background.includes("if (recordingFrame && knownMediaPath && !rawRequestCookie"));
 assert.ok(background.includes("cookie_lookup_attempted: recordingFrame && (knownMediaPath || !!rawRequestCookie)"));
-assert.ok(background.includes("callback({...ready,cookie:"",cookie_host:"",cookie_source:"none"});"));
+assert.ok(background.includes('callback({...ready,cookie:"",cookie_host:"",cookie_source:"none"});'));
 assert.ok(background.includes("if (!v350IsRecordingFrame({tabId:ready.tab_id"));
 assert.ok(background.includes('type:"LSR_MEDIA_OBSERVER_RECORDING_STATE_V350"'));
 assert.ok(background.includes("const oldTabNotSelected=tabId!==V350_ACTIVE_TAB_ID&&!v350IntentActive(tabId)"));

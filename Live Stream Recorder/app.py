@@ -2247,7 +2247,12 @@ def is_direct_media_stream(stream):
 _SAFE_MEDIA_REQUEST_HEADERS = {
     "accept": "Accept", "accept-language": "Accept-Language",
     "sec-fetch-site": "Sec-Fetch-Site", "sec-fetch-mode": "Sec-Fetch-Mode",
-    "sec-fetch-dest": "Sec-Fetch-Dest", "cache-control": "Cache-Control", "pragma": "Pragma",
+    "sec-fetch-dest": "Sec-Fetch-Dest", "sec-fetch-user": "Sec-Fetch-User",
+    "sec-ch-ua": "Sec-CH-UA", "sec-ch-ua-mobile": "Sec-CH-UA-Mobile",
+    "sec-ch-ua-platform": "Sec-CH-UA-Platform",
+    "sec-ch-ua-full-version-list": "Sec-CH-UA-Full-Version-List",
+    "sec-ch-ua-platform-version": "Sec-CH-UA-Platform-Version",
+    "priority": "Priority", "cache-control": "Cache-Control", "pragma": "Pragma",
 }
 # Credential headers are retained only for an exact selected AES-128 key URL
 # with a same-document 403 response; values remain process-memory only.
@@ -2276,6 +2281,26 @@ def sanitize_request_headers(raw, *, allow_auth=False):
         if value and "\r" not in value and "\n" not in value and not any(ord(ch) < 0x20 and ch != "\t" for ch in value):
             result[canonical] = value
     return result
+
+
+def _hls_http_status_from_exception_v368(error):
+    """Extract only the numeric HTTP status from a bounded exception chain."""
+    current = error
+    for _ in range(5):
+        if current is None:
+            break
+        for attribute in ("code", "status"):
+            try:
+                status = int(getattr(current, attribute, 0) or 0)
+            except (TypeError, ValueError, OverflowError):
+                status = 0
+            if 100 <= status <= 599:
+                return status
+        current = getattr(current, "reason", None) or getattr(current, "__cause__", None)
+    # The dedicated engine's safe summary uses the stable token "http-NNN".
+    # Only the numeric token is returned; raw exception text is never logged here.
+    match = re.search(r"(?i)\\bhttp[- ](\\d{3})\\b", str(error or ""))
+    return int(match.group(1)) if match else 0
 
 
 def _sha256_file(path, chunk_size=1024 * 1024):
@@ -18732,6 +18757,24 @@ class Handler(BaseHTTPRequestHandler):
                 origin = ""
             if not isinstance(user_agent, str):
                 user_agent = ""
+            if protocol == "hls":
+                _profile_header_names = sorted(
+                    str(name).lower() for name in request_headers
+                    if isinstance(name, str)
+                )
+                _profile_host = (urlsplit(url).hostname or "").lower()
+                _profile_cookie_host = str(obj.get("cookie_host") or "").strip().lower()
+                hls_diag(
+                    "HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V368", url,
+                    f"tab_id={detected_tab_id}; frame_id={detected_frame_id}; "
+                    f"document_id_present={bool(frame_document_id)}; "
+                    f"referer_present={bool(referer)}; origin_present={bool(origin)}; "
+                    f"user_agent_present={bool(user_agent)}; "
+                    f"request_header_names={','.join(_profile_header_names) or 'none'}; "
+                    f"cookie_present={bool(cookie)}; "
+                    f"cookie_host_matches_url={bool(cookie and _profile_cookie_host == _profile_host)}; "
+                    "header_values_logged=False; cookie_value_logged=False",
+                )
             with SHARED.lock:
                 filter_text = SHARED.media_url_filter
                 keyword_filter_text = SHARED.media_keyword_filter
@@ -36318,6 +36361,33 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             refreshed_context.update(switch_candidate)
         elif isinstance(latest_row, dict):
             refreshed_context.update(latest_row)
+            try:
+                _context_baseline = float(active_rec.get("source_context_snapshot_at", 0) or 0)
+            except (TypeError, ValueError, OverflowError):
+                _context_baseline = 0.0
+            _fresh_same_url_context = _latest_hls_request_context_variant(
+                latest_row,
+                str(refreshed_context.get("url") or (stream or {}).get("url") or url),
+                _context_baseline,
+            )
+            if _fresh_same_url_context:
+                refreshed_context.update(_fresh_same_url_context)
+                _fresh_header_names = sorted(
+                    str(name).lower()
+                    for name in sanitize_request_headers(
+                        _fresh_same_url_context.get("request_headers", {})
+                    )
+                )
+                hls_diag(
+                    "RAM_HLS_REQUEST_CONTEXT_REFRESH_SELECTED_V368",
+                    str(refreshed_context.get("url") or url),
+                    f"referer_present={bool(_fresh_same_url_context.get('referer'))}; "
+                    f"origin_present={bool(_fresh_same_url_context.get('origin'))}; "
+                    f"user_agent_present={bool(_fresh_same_url_context.get('user_agent'))}; "
+                    f"request_header_names={','.join(_fresh_header_names) or 'none'}; "
+                    f"cookie_present={bool(_fresh_same_url_context.get('cookie'))}; "
+                    "header_values_logged=False; cookie_value_logged=False",
+                )
         refreshed_context["request_headers"] = sanitize_request_headers(
             refreshed_context.get("request_headers", {})
         )
@@ -36495,13 +36565,57 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
         recovery_count = 0
 
         initial_preflight_ok = True
-        try:
-            initial_decision = self._probe_ram_hls_epoch_restart(
-                url, current_stream, start_sequence,
-                allow_gap_resume=allow_gap_resume,
-                discontinuity_boundary=False,
-                allow_unknown_boundary=not bool(rec.get("ram_hls_chain_parent_id")),
-            )
+        initial_decision = None
+        initial_probe_exc = None
+        for initial_attempt in range(2):
+            try:
+                initial_decision = self._probe_ram_hls_epoch_restart(
+                    url, current_stream, start_sequence,
+                    allow_gap_resume=allow_gap_resume,
+                    discontinuity_boundary=False,
+                    allow_unknown_boundary=not bool(rec.get("ram_hls_chain_parent_id")),
+                )
+                break
+            except Exception as initial_exc:
+                initial_probe_exc = initial_exc
+                if initial_attempt == 0 and _hls_http_status_from_exception_v368(initial_exc) == 400:
+                    hls_diag(
+                        "RAM_HLS_INITIAL_HTTP_400_CONTEXT_REFRESH_WAIT_V368", current_url,
+                        "status=400; retry_budget=1; output_bytes=0; "
+                        "wait_seconds=2.5; retry_only_with_newer_same_stream_browser_context=True",
+                    )
+                    refreshed_context = _wait_for_hls_request_context_refresh(
+                        rec, current_url, wait_seconds=2.5
+                    )
+                    if refreshed_context:
+                        refreshed_url = _apply_hls_request_context_variant(rec, refreshed_context)
+                        if refreshed_url:
+                            current_stream = dict(rec.get("stream") or current_stream)
+                            current_url = refreshed_url
+                            _retry_header_names = sorted(
+                                str(name).lower() for name in sanitize_request_headers(
+                                    current_stream.get("request_headers", {})
+                                )
+                            )
+                            hls_diag(
+                                "RAM_HLS_INITIAL_HTTP_400_CONTEXT_RETRY_V368", current_url,
+                                f"attempt=1; same_logical_stream=True; "
+                                f"referer_present={bool(current_stream.get('referer'))}; "
+                                f"origin_present={bool(current_stream.get('origin'))}; "
+                                f"user_agent_present={bool(current_stream.get('user_agent'))}; "
+                                f"request_header_names={','.join(_retry_header_names) or 'none'}; "
+                                f"cookie_present={bool(current_stream.get('cookie'))}; "
+                                "header_values_logged=False; cookie_value_logged=False",
+                            )
+                            continue
+                    hls_diag(
+                        "RAM_HLS_INITIAL_HTTP_400_CONTEXT_RETRY_SKIPPED_V368", current_url,
+                        "reason=no-newer-same-stream-browser-request-context; "
+                        "retry_not_attempted=True; output_bytes=0",
+                    )
+                break
+
+        if initial_decision is not None:
             if initial_decision.get("player_source_switch"):
                 self._commit_hls_player_source_switch(
                     url, rec, initial_decision["stream"], previous_url=current_url
@@ -36519,7 +36633,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 f"sequence={start_sequence}; detail={str(initial_decision.get('detail') or '')[:200]}; "
                 "manifest_and_actual_ts_segment_validated=True; recording_not_started_before_preflight=True",
             )
-        except Exception as initial_probe_exc:
+        else:
             recovery_error = (
                 "initial-live-hls-preflight-failed:"
                 + safe_hls_error_summary(initial_probe_exc, 220)
@@ -38478,6 +38592,33 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     refreshed_context.update(switch_candidate)
                 elif isinstance(latest_row, dict):
                     refreshed_context.update(latest_row)
+                    try:
+                        _context_baseline = float(rec.get("source_context_snapshot_at", 0) or 0)
+                    except (TypeError, ValueError, OverflowError):
+                        _context_baseline = 0.0
+                    _fresh_same_url_context = _latest_hls_request_context_variant(
+                        latest_row,
+                        str(refreshed_context.get("url") or capture_url or ""),
+                        _context_baseline,
+                    )
+                    if _fresh_same_url_context:
+                        refreshed_context.update(_fresh_same_url_context)
+                        _fresh_header_names = sorted(
+                            str(name).lower()
+                            for name in sanitize_request_headers(
+                                _fresh_same_url_context.get("request_headers", {})
+                            )
+                        )
+                        emit(
+                            "HLS_DISK_REQUEST_CONTEXT_REFRESH_SELECTED_V368",
+                            str(refreshed_context.get("url") or capture_url),
+                            f"referer_present={bool(_fresh_same_url_context.get('referer'))}; "
+                            f"origin_present={bool(_fresh_same_url_context.get('origin'))}; "
+                            f"user_agent_present={bool(_fresh_same_url_context.get('user_agent'))}; "
+                            f"request_header_names={','.join(_fresh_header_names) or 'none'}; "
+                            f"cookie_present={bool(_fresh_same_url_context.get('cookie'))}; "
+                            "header_values_logged=False; cookie_value_logged=False",
+                        )
                 refreshed_context["request_headers"] = sanitize_request_headers(
                     refreshed_context.get("request_headers", {})
                 )
@@ -38977,11 +39118,57 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
         if not rec["stop_event"].is_set() and not SHARED.closing and not self.closing:
             preflight_started = time.perf_counter()
             preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)
+            if not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 400:
+                emit(
+                    "HLS_DISK_INITIAL_HTTP_400_CONTEXT_REFRESH_WAIT_V368",
+                    capture_url,
+                    "status=400; retry_budget=1; output_bytes=0; "
+                    "wait_seconds=2.5; retry_only_with_newer_same_stream_browser_context=True",
+                )
+                refreshed_context = _wait_for_hls_request_context_refresh(
+                    rec, capture_url, wait_seconds=2.5
+                )
+                if refreshed_context:
+                    refreshed_url = _apply_hls_request_context_variant(rec, refreshed_context)
+                    if refreshed_url:
+                        capture_url = refreshed_url
+                        session_context = dict(rec.get("stream") or session_context)
+                        _retry_header_names = sorted(
+                            str(name).lower() for name in sanitize_request_headers(
+                                session_context.get("request_headers", {})
+                            )
+                        )
+                        emit(
+                            "HLS_DISK_INITIAL_HTTP_400_CONTEXT_RETRY_V368",
+                            capture_url,
+                            f"attempt=1; same_logical_stream=True; "
+                            f"referer_present={bool(session_context.get('referer'))}; "
+                            f"origin_present={bool(session_context.get('origin'))}; "
+                            f"user_agent_present={bool(session_context.get('user_agent'))}; "
+                            f"request_header_names={','.join(_retry_header_names) or 'none'}; "
+                            f"cookie_present={bool(session_context.get('cookie'))}; "
+                            "header_values_logged=False; cookie_value_logged=False",
+                        )
+                        preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)
+                    else:
+                        emit(
+                            "HLS_DISK_INITIAL_HTTP_400_CONTEXT_RETRY_SKIPPED_V368",
+                            capture_url,
+                            "reason=refreshed_context_url_invalid; retry_not_attempted=True; output_bytes=0",
+                        )
+                else:
+                    emit(
+                        "HLS_DISK_INITIAL_HTTP_400_CONTEXT_RETRY_SKIPPED_V368",
+                        capture_url,
+                        "reason=no-newer-same-stream-browser-request-context; "
+                        "retry_not_attempted=True; output_bytes=0",
+                    )
             emit(
                 "HLS_DISK_INITIAL_PREFLIGHT_RESULT",
                 f"success={preflight_ok}; elapsed_ms={max(0, int((time.perf_counter() - preflight_started) * 1000))}; "
                 f"detail={str(preflight_detail)[:220]}; "
-                "manifest_and_actual_ts_segment_validated=True; recording_not_started_before_preflight=True",
+                "manifest_and_actual_ts_segment_validated=True; recording_not_started_before_preflight=True; "
+                "http400_context_retry_budget=1",
             )
             if not preflight_ok:
                 close_current_session()

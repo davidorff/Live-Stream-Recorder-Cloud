@@ -166,7 +166,7 @@ class V356PageWorkerResponseCorrelationTests(unittest.TestCase):
         worker = (PROJECT_ROOT / "edge_extension" / "blob_worker_webcrypto_metadata_main.js").read_text(encoding="utf-8")
         manifest = (PROJECT_ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8")
         background = (PROJECT_ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V361"', app)
+        self.assertIn('APP_VERSION = "V366"', app)
         self.assertIn("match_worker_response_v356(", app)
         self.assertIn("BROWSER_PLAYER_WORKER_SOURCE_CACHE_V356.match(", app)
         self.assertIn("BROWSER_PLAYER_WORKER_SOURCE_CACHE_V356.store(", app)

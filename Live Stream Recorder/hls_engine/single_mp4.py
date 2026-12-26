@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import math
 import struct
+import threading
 import time
 from fractions import Fraction
 from functools import reduce
@@ -43,6 +44,8 @@ class SingleFmp4OutputWriter:
     MAX_PENDING_DURATION_BYTES = 64 * 1024 * 1024
     # Identical to remux_worker.js inspectFragment() policy.
     MAX_DECODE_OVERLAP_SECONDS = Fraction(1, 5)
+    # Diagnostic output only: summarize accepted, already-committed minor overlaps.
+    MINOR_OVERLAP_LOG_SUMMARY_INTERVAL = 250
 
     def __init__(
         self,
@@ -92,6 +95,14 @@ class SingleFmp4OutputWriter:
         self.pending_duration_pairs: list[dict] = []
         self.pending_duration_bytes = 0
         self.started_at = time.perf_counter()
+        # These counters observe only accepted overlaps after the complete source
+        # fragment batch has already been committed to the output sink.
+        self._minor_overlap_stats_lock = threading.Lock()
+        self._minor_overlap_window_stats: dict[int, dict] = {}
+        self._minor_overlap_total_stats: dict[int, dict] = {}
+        self._minor_overlap_window_count = 0
+        self._minor_overlap_summary_sequence = 0
+        self._minor_overlap_final_summary_emitted = False
 
     def _emit(self, event: str, detail: str) -> None:
         if callable(self.diagnostic):
@@ -99,6 +110,136 @@ class SingleFmp4OutputWriter:
                 self.diagnostic(event, detail)
             except Exception:
                 pass
+
+    @staticmethod
+    def _new_minor_overlap_stats() -> dict:
+        return {
+            "count": 0,
+            "overlap_sum": Fraction(0, 1),
+            "max_overlap": Fraction(0, 1),
+            "first_fragment_index": None,
+            "last_fragment_index": None,
+        }
+
+    @staticmethod
+    def _accumulate_minor_overlap_stats(stats: dict, overlap: Fraction, fragment_index: int) -> None:
+        stats["count"] += 1
+        stats["overlap_sum"] += overlap
+        stats["max_overlap"] = max(stats["max_overlap"], overlap)
+        if stats["first_fragment_index"] is None:
+            stats["first_fragment_index"] = fragment_index
+        stats["last_fragment_index"] = fragment_index
+
+    def _minor_overlap_summary_detail(
+        self,
+        *,
+        scope: str,
+        summary_sequence: int,
+        stats: dict,
+        track_id: int,
+        overlap_count: int,
+        cumulative_overlap_count: int,
+    ) -> str:
+        count = int(stats["count"])
+        average = stats["overlap_sum"] / count
+        max_overlap = stats["max_overlap"]
+        return (
+            f"scope={scope}; summary_sequence={summary_sequence}; "
+            f"overlap_count={overlap_count}; cumulative_overlap_count={cumulative_overlap_count}; "
+            f"track_id={track_id}; track_overlap_count={count}; "
+            f"average_overlap_seconds={float(average):.9f}; "
+            f"max_overlap_seconds={float(max_overlap):.9f}; "
+            f"first_fragment_index={stats['first_fragment_index']}; "
+            f"last_fragment_index={stats['last_fragment_index']}; "
+            f"allowed_overlap_seconds={float(self.MAX_DECODE_OVERLAP_SECONDS):.9f}; "
+            "source_timestamps_mutated=False; source_samples_dropped=False; "
+            "source_batch_committed=True"
+        )
+
+    def _record_minor_overlap(self, logical_id: int, overlap: Fraction, fragment_index: int) -> None:
+        """Aggregate one accepted overlap without changing fragment processing."""
+        try:
+            track_id = int(logical_id)
+            overlap_value = Fraction(overlap)
+            fragment_value = int(fragment_index)
+            window_rows = None
+            summary_sequence = 0
+            window_count = 0
+            cumulative_count = 0
+            with self._minor_overlap_stats_lock:
+                if self._minor_overlap_final_summary_emitted:
+                    return
+                window_stats = self._minor_overlap_window_stats.setdefault(
+                    track_id, self._new_minor_overlap_stats()
+                )
+                total_stats = self._minor_overlap_total_stats.setdefault(
+                    track_id, self._new_minor_overlap_stats()
+                )
+                self._accumulate_minor_overlap_stats(window_stats, overlap_value, fragment_value)
+                self._accumulate_minor_overlap_stats(total_stats, overlap_value, fragment_value)
+                self._minor_overlap_window_count += 1
+                if self._minor_overlap_window_count >= self.MINOR_OVERLAP_LOG_SUMMARY_INTERVAL:
+                    self._minor_overlap_summary_sequence += 1
+                    summary_sequence = self._minor_overlap_summary_sequence
+                    window_count = self._minor_overlap_window_count
+                    cumulative_count = sum(
+                        int(item["count"]) for item in self._minor_overlap_total_stats.values()
+                    )
+                    window_rows = [
+                        (key, dict(value), int(self._minor_overlap_total_stats[key]["count"]))
+                        for key, value in sorted(self._minor_overlap_window_stats.items())
+                    ]
+                    self._minor_overlap_window_stats = {}
+                    self._minor_overlap_window_count = 0
+            if window_rows:
+                for key, stats, _track_total in window_rows:
+                    self._emit(
+                        "HLS_FMP4_SINGLE_FILE_MINOR_DECODE_OVERLAP_SUMMARY",
+                        self._minor_overlap_summary_detail(
+                            scope="window",
+                            summary_sequence=summary_sequence,
+                            stats=stats,
+                            track_id=key,
+                            overlap_count=window_count,
+                            cumulative_overlap_count=cumulative_count,
+                        ),
+                    )
+        except Exception:
+            # Diagnostic aggregation must never interrupt an already-running recording.
+            pass
+
+    def _emit_minor_overlap_final_summary(self) -> None:
+        try:
+            with self._minor_overlap_stats_lock:
+                if self._minor_overlap_final_summary_emitted:
+                    return
+                self._minor_overlap_final_summary_emitted = True
+                if not self._minor_overlap_total_stats:
+                    return
+                self._minor_overlap_summary_sequence += 1
+                summary_sequence = self._minor_overlap_summary_sequence
+                total_count = sum(
+                    int(item["count"]) for item in self._minor_overlap_total_stats.values()
+                )
+                rows = [
+                    (key, dict(value))
+                    for key, value in sorted(self._minor_overlap_total_stats.items())
+                ]
+            for track_id, stats in rows:
+                self._emit(
+                    "HLS_FMP4_SINGLE_FILE_MINOR_DECODE_OVERLAP_SUMMARY",
+                    self._minor_overlap_summary_detail(
+                        scope="final",
+                        summary_sequence=summary_sequence,
+                        stats=stats,
+                        track_id=track_id,
+                        overlap_count=total_count,
+                        cumulative_overlap_count=total_count,
+                    ),
+                )
+        except Exception:
+            # Final logging is best-effort and cannot affect sink finalization.
+            pass
 
     @staticmethod
     def _raw(data: bytes, box: tuple) -> bytes:
@@ -858,14 +999,7 @@ class SingleFmp4OutputWriter:
         self._write_complete(b"".join(output_units), "fragment-batch")
 
         for logical_id, overlap, fragment_index in minor_overlaps:
-            self._emit(
-                "HLS_FMP4_SINGLE_FILE_MINOR_DECODE_OVERLAP_ACCEPTED",
-                f"track={logical_id}; overlap_seconds={float(overlap):.9f}; "
-                f"allowed_seconds={float(self.MAX_DECODE_OVERLAP_SECONDS):.9f}; "
-                f"fragment_index={fragment_index}; "
-                "source_timestamps_mutated=False; source_samples_dropped=False; "
-                "source_batch_committed=True",
-            )
+            self._record_minor_overlap(logical_id, overlap, fragment_index)
 
         self.last_end_seconds = next_ends
         self.fragment_hashes_by_epoch[self.epoch_count] = next_hashes
@@ -1088,6 +1222,7 @@ class SingleFmp4OutputWriter:
                 finalize_error = exc
         finally:
             self.closed = True
+        self._emit_minor_overlap_final_summary()
         self._emit(
             "HLS_FMP4_SINGLE_FILE_WRITER_CLOSED",
             f"fragments={self.fragment_count}; epochs={self.epoch_count}; "

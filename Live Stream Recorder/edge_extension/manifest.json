@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V363",
-  "version": "0.52.98",
-  "description": "V363 correlates exact-document parent-frame XHR responses to Worker AES-CBC inputs for a memory-only direct one-byte probe; no browser payload capture and no CDP.",
+  "name": "LiveStream Recorder Bridge V365",
+  "version": "0.53.0",
+  "description": "V365 aligns exact-document Worker-source candidate matching with its bounded 20-second cache; no CDP or payload capture.",
   "permissions": [
     "webRequest",
     "storage",
@@ -81,7 +81,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "Live Stream Recorder Bridge V363",
+    "default_title": "LiveStream Recorder Bridge V365",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

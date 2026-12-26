@@ -28,6 +28,8 @@ class V366WindowsExeContractTests(unittest.TestCase):
         self.assertIn('def _run_lsr_packaging_smoke_test_v366():', APP)
         self.assertIn('"--lsr-packaging-smoke-test" in sys.argv', APP)
         self.assertIn('"ca_bundle": UPDATE_CA_BUNDLE.is_file()', APP)
+        self.assertIn('"embedded_python_312": sys.version_info[:2] == (3, 12)', APP)
+        self.assertIn('"embedded_python_x64": ctypes.sizeof(ctypes.c_void_p) == 8', APP)
         self.assertIn('"hls_worker_bundle": worker_bundle.is_file()', APP)
         self.assertIn('"edge_extension_manifest": edge_manifest.is_file()', APP)
         self.assertIn('"v360_mse_capture_lifecycle": MseCaptureLifecycleV360 is not None', APP)

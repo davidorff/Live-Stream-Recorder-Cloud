@@ -173,7 +173,6 @@ $buildInfo = [ordered]@{
         edge_bridge_identity_and_no_cdp = 'PASS'
         pe_amd64 = 'PASS'
         frozen_exe_resource_smoke = 'PASS'
-        zip_allowlist_crc_and_entry_sha256 = 'PENDING'
         real_edge_recording_on_user_pc = 'NOT_TESTED'
     }
 }
@@ -223,7 +222,8 @@ $zipHash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerIn
 $zipBytes = (Get-Item -LiteralPath $ZipPath).Length
 "$zipHash  $ZipName" | Set-Content -LiteralPath $ShaPath -Encoding ascii
 $buildInfo.validation.zip_allowlist_crc_and_entry_sha256 = 'PASS'
-$buildInfo | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $BuildInfoPath -Encoding utf8
+$releaseBuildInfoPath = Join-Path $env:RUNNER_TEMP $BuildInfoName
+$buildInfo | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $releaseBuildInfoPath -Encoding utf8
 Copy-Item -LiteralPath $BuildInfoPath -Destination (Join-Path $env:RUNNER_TEMP $BuildInfoName) -Force
 
 Write-Host "V366_WINDOWS_EXE=$exePath"

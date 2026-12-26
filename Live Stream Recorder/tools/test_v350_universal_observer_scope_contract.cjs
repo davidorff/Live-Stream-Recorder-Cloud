@@ -29,7 +29,7 @@ assert.ok(!background.includes("tvwiki25.site"));
 assert.ok(!background.includes("tvwiki26.site"));
 assert.ok(!background.includes("top-frame-not-tvwiki"));
 const mainWorldHooks = manifest.content_scripts.filter(x => x.world === "MAIN");
-assert.equal(mainWorldHooks.length, 1, "only the narxly-scoped WebRTC hook may run statically in MAIN world");
+assert.equal(mainWorldHooks.length, 1, "only the narrowly-scoped WebRTC hook may run statically in MAIN world");
 const webrtcMain = mainWorldHooks[0];
 assert.deepEqual(webrtcMain.js, ["webrtc_page_main.js"], "only the WebRTC peer hook may be registered in MAIN world");
 assert.deepEqual(webrtcMain.matches, ["https://*.goststream.com/*", "http://*.goststream.com/*"], "MAIN hook is restricted to Goststream hosts");

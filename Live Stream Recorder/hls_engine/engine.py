@@ -1894,6 +1894,7 @@ class _PersistentHLSHTTPClient:
                 "range", "accept-encoding", "connection", "host",
             }:
                 self.extra_headers[str(name)] = str(value)
+        self._request_context_profile_emitted = False
 
     def _new_pool_manager(self):
         """Create a recording-scoped pool with identical TLS and connection metrics."""
@@ -1905,6 +1906,26 @@ class _PersistentHLSHTTPClient:
         """Return the last response metadata for this worker thread only."""
         value = getattr(self._request_local, "last_response_metadata", None)
         return dict(value) if isinstance(value, dict) else {}
+
+    def _emit_request_context_profile(self, resource_kind: str, request_host: str) -> None:
+        """Emit one metadata-only profile of the headers used for the first HLS manifest."""
+        if resource_kind != "manifest" or self._request_context_profile_emitted:
+            return
+        self._request_context_profile_emitted = True
+        header_names = sorted(str(name).lower() for name in self.extra_headers)
+        self._emit("http-request-context-profile", {
+            "resource_kind": resource_kind,
+            "request_host": str(request_host or "").lower(),
+            "user_agent_present": bool(self.user_agent),
+            "referer_present": bool(self.referer),
+            "origin_present": bool(self.origin),
+            "cookie_present": bool(self.cookie and self.cookie_host == str(request_host or "").lower()),
+            "safe_extra_header_names": header_names,
+            "client_hints_present": any(name.startswith("sec-ch-ua") for name in header_names),
+            "accept_encoding": "identity",
+            "header_values_logged": False,
+            "cookie_value_logged": False,
+        })
 
     def _emit(self, event: str, fields: dict) -> None:
         try:
@@ -2065,6 +2086,7 @@ class _PersistentHLSHTTPClient:
 
         request_started = time.perf_counter()
         original_host = (urlsplit(url).hostname or "").lower()
+        self._emit_request_context_profile(resource_kind, original_host)
         current_url = url
         previous_host = original_host
         cookie_allowed = bool(self.cookie and self.cookie_host and original_host == self.cookie_host)

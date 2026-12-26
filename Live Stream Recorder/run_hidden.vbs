@@ -1,6 +1,6 @@
 Option Explicit
 
-Dim sh, fso, candidates, baseDir, appPath, ffmpegPath, logPath, logDir, localAppData
+Dim sh, fso, candidates, baseDir, appPath, packagedExePath, ffmpegPath, logPath, logDir, localAppData
 Dim candidateDir, bestDir, bestPython, bestPythonW, bestVersion, bestScore, candidateScore, candidateVersion
 Dim pythonExe, pythonW, tempDir, tempOut, tempErr, outputText, errorText
 Dim commandLine, exitCode, codeText, lines, oneLine, matches, re, valueText, folderPath, launcherPath

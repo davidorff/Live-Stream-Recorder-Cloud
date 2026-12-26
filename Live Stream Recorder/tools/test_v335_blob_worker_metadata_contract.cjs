@@ -12,7 +12,7 @@ const background = fs.readFileSync(path.join(extension, "background.js"), "utf8"
 const app = fs.readFileSync(path.join(root, "app.py"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(extension, "manifest.json"), "utf8"));
 
-assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");
+assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0","0.54.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");
 assert.ok(manifest.permissions.includes("webRequest"), "existing webRequest permission must remain");
 assert.equal(manifest.permissions.length, new Set(manifest.permissions).size, "permissions must not duplicate");
 assert.ok(!manifest.content_scripts.some(row => row.world === "MAIN"),

@@ -52,11 +52,22 @@ jobs:
           allowed = {
               ".github/workflows/lsr-v367-webrtc-mainworld-log-diet.yml",
               "Live Stream Recorder/app.py",
+              "Live Stream Recorder/edge_extension/background.js",
               "Live Stream Recorder/edge_extension/manifest.json",
               "Live Stream Recorder/edge_extension/webrtc_bridge.js",
               "Live Stream Recorder/edge_extension/webrtc_page_main.js",
               "Live Stream Recorder/hls_diagnostic_policy_v367.py",
               "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "Live Stream Recorder/tools/test_v333_player_response_header_trace_contract.cjs",
+              "Live Stream Recorder/tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "Live Stream Recorder/tools/test_v335_blob_worker_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v337_mse_append_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
+              "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "Live Stream Recorder/tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "Live Stream Recorder/tools/test_v364_response_complete_refresh_contract.cjs",
+              "Live Stream Recorder/tools/test_v365_worker_source_freshness_contract.cjs",
               "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
               "Live Stream Recorder/V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
               "Live Stream Recorder/V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
@@ -82,6 +93,8 @@ jobs:
           assert manifest["version"] == "0.54.0"
           assert "debugger" not in manifest.get("permissions", [])
           assert "chrome.debugger" not in background
+          assert 'const HLS_BRIDGE_VERSION = "V367";' in background
+          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";' in background
           main_entries = [x for x in manifest["content_scripts"] if "webrtc_page_main.js" in x.get("js", [])]
           bridge_entries = [x for x in manifest["content_scripts"] if "webrtc_bridge.js" in x.get("js", [])]
           assert len(main_entries) == len(bridge_entries) == 1
@@ -197,8 +210,19 @@ jobs:
           allow = [
               "app.py",
               "edge_extension/manifest.json",
+              "edge_extension/background.js",
               "edge_extension/webrtc_bridge.js",
               "edge_extension/webrtc_page_main.js",
+              "tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "tools/test_v333_player_response_header_trace_contract.cjs",
+              "tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "tools/test_v335_blob_worker_metadata_contract.cjs",
+              "tools/test_v337_mse_append_metadata_contract.cjs",
+              "tools/test_v350_universal_observer_scope_contract.cjs",
+              "tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "tools/test_v364_response_complete_refresh_contract.cjs",
+              "tools/test_v365_worker_source_freshness_contract.cjs",
               "hls_diagnostic_policy_v367.py",
               "tools/test_v367_webrtc_and_log_diet_contract.py",
               "V367_WEBRTC_LOG_DIET_BUILD_INFO.json",

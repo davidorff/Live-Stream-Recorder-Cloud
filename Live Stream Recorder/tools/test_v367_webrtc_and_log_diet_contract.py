@@ -142,6 +142,8 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn('pageStatus("offscreen_required"', self.main)
         self.assertIn("WEBRTC_MEDIA_START_THRESHOLD_BYTES", self.main)
         self.assertIn("startRamOnRunningApp", self.background)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V367";', self.background)
+        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";', self.background)
         self.assertNotIn("chrome.debugger", self.background)
         self.assertNotIn("debugger", self.manifest.get("permissions", []))
 

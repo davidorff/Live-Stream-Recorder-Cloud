@@ -194,7 +194,7 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     ast.parse(app, filename=str(app_path))
 
     assert 'LiveStream Recorder V366 - evidence TTL restoration' in app
-    assert ('APP_VERSION = "V366"' in app or 'APP_VERSION = "V367"' in app)
+    assert 'APP_VERSION = "V367"' in app
     assert "from hls_runtime_policy_v366 import" in app
     assert "load_youtube_probe_backoff_cache_v366" in app
     assert "save_youtube_probe_backoff_cache_v366" in app
@@ -243,7 +243,7 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     assert "if emit_dash_skip:" in app
     assert '"_quality_dash_skip_log_fingerprint_v366"' in app
 
-    # Recording and browser-observation paths remain present and the V365 bridge
+    # Recording and browser-observation paths remain present and the V367 bridge
     # identity is inherited unchanged; this task is maintenance-only.
     assert "def _youtube_probe_worker_inner(" in app
     assert "def start_youtube_urls(" in app
@@ -253,8 +253,8 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     assert "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in app
     manifest = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
     background = (ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-    assert manifest["version"] == "0.53.0"
-    assert manifest["name"] == "LiveStream Recorder Bridge V365"
+    assert manifest["version"] == "0.54.0"
+    assert manifest["name"] == "LiveStream Recorder Bridge V367"
     assert "debugger" not in manifest.get("permissions", [])
     assert "chrome.debugger" not in background
 

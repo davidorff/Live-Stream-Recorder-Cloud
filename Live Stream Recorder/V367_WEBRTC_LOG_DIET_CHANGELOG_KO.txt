@@ -1,7 +1,7 @@
 Live Stream Recorder V367 변경사항
 
 1. WebRTC 감지 연결
-- 기존 webrtc_page_main.js를 Goststream 프레임의 MAIN world/document_start/all_frames에 등록.
+- 기존 webrtc_page_main.js를 Goststream 프레임의 MAIN world/document_start/all_frames에 등록. Edge Bridge identity: V367 / manifest 0.54.0.
 - 격리 영역의 webrtc_bridge.js는 유지하고, MAIN-world HELLO/ACK 재시도로 주입 성공 여부 확인.
 - main_script_booted → peer_created → stream_url_found → track_received → track_ready → bridge_started 단계 기록.
 - 진단은 호스트/프레임/상태/식별자 존재 여부만 기록. SDP, 전체 URL, 쿠키, 토큰, 키, 미디어 데이터는 기록하지 않음.

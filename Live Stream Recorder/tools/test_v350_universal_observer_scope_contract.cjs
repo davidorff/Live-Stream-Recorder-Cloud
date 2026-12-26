@@ -19,9 +19,9 @@ const app=read(path.join(root,"app.py"));
 const FLAG="__LSR_MEDIA_OBSERVER_SCOPE_ACTIVE_V350__";
 
 assert.equal(manifest.manifest_version,3);
-assert.equal(manifest.version,"0.53.0");
-assert.equal(manifest.name,"LiveStream Recorder Bridge V365");
-assert.equal(manifest.action.default_title,"LiveStream Recorder Bridge V365");
+assert.equal(manifest.version,"0.54.0");
+assert.equal(manifest.name,"LiveStream Recorder Bridge V367");
+assert.equal(manifest.action.default_title,"LiveStream Recorder Bridge V367");
 assert.match(app,/APP_VERSION\s*=\s*"V366"/);
 assert.equal(manifest.permissions.includes("debugger"),false);
 assert.ok(!background.includes("chrome.debugger"));

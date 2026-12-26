@@ -1,0 +1,20 @@
+const fs=require("fs"),path=require("path"),root=path.resolve(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8"),app=read("app.py"),context=read("hls_browser_context.py");
+const background=read("edge_extension/background.js"),manifest=JSON.parse(read("edge_extension/manifest.json"));
+function ok(v,m){if(!v)throw new Error("V365 contract failed: "+m);}
+const a=context.indexOf("class BrowserPlayerWorkerSourceUrlCacheV363"),b=context.indexOf("\nBROWSER_PLAYER_WORKER_SOURCE_URL_CACHE_V363",a),cache=context.slice(a,b);
+ok(app.includes('APP_VERSION = "V366"'),"desktop version");
+ok(app.includes("max_age_seconds=20.0")&&!app.includes("max_age_seconds=2.0"),"active matcher 20s");
+ok(cache.includes("ttl_seconds=20.0")&&cache.includes("max_age_seconds=20.0"),"cache 20s bounds");
+ok(cache.includes('key[:3] != (tab, frame, document)'),"exact tab/frame/document");
+ok(cache.includes('int(row.get("response_size", 0) or 0) != size'),"exact response size");
+ok(cache.includes('int(row.get("browser_status", 0) or 0) not in (200, 206)'),"successful status only");
+ok(cache.includes("len(distinct) != 1"),"ambiguous candidate rejected");
+ok(app.includes("HLS_WORKER_SOURCE_DIRECT_PROBE_V363")&&app.includes('request_headers["Range"] = "bytes=0-0"'),"one-byte direct probe");
+ok(app.includes("candidate_max_age_seconds=20000"),"freshness diagnostic");
+ok(background.includes('const HLS_BRIDGE_VERSION = "V365"')&&background.includes('const HLS_BRIDGE_MANIFEST_VERSION = "0.53.0"'),"bridge identity");
+ok(manifest.name==="LiveStream Recorder Bridge V365"&&manifest.version==="0.53.0","manifest");
+ok(manifest.action.default_title==="LiveStream Recorder Bridge V365","toolbar title");
+ok(!manifest.permissions.includes("debugger")&&!background.includes("chrome.debugger"),"no CDP");
+ok(app.includes("MSE payload capture disabled in V362")&&app.includes("payload capture disabled in V362"),"payload capture stays disabled");
+console.log("V365 20-second Worker-source freshness and inherited policies: PASS");

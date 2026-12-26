@@ -10,14 +10,14 @@ const background = fs.readFileSync(path.join(root, "edge_extension", "background
 const bridge = fs.readFileSync(path.join(root, "edge_extension", "media_observer_bridge.js"), "utf8");
 const blobWorker = fs.readFileSync(path.join(root, "edge_extension", "blob_worker_webcrypto_metadata_main.js"), "utf8");
 
-assert.match(app,/APP_VERSION\s*=\s*"V363"/);
-assert.equal(manifest.version, "0.52.98");
-assert.equal(manifest.name, "LiveStream Recorder Bridge V363");
-assert.equal(manifest.action.default_title, "Live Stream Recorder Bridge V363");
+assert.match(app,/APP_VERSION\s*=\s*"V365"/);
+assert.equal(manifest.version, "0.53.0");
+assert.equal(manifest.name, "LiveStream Recorder Bridge V365");
+assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V365");
 assert.equal(manifest.permissions.includes("debugger"), false);
 assert.ok(!background.includes("chrome.debugger"));
-assert.ok(background.includes('const HLS_BRIDGE_VERSION = "V363";'));
-assert.ok(background.includes('const HLS_BRIDGE_MANIFEST_VERSION = "0.52.98";'));
+assert.ok(background.includes('const HLS_BRIDGE_VERSION = "V365";'));
+assert.ok(background.includes('const HLS_BRIDGE_MANIFEST_VERSION = "0.53.0";'));
 
 // The proactive probe must be based on the parsed selected media playlist and
 // run before yt-dlp is launched. More than one key is deliberately not guessed.

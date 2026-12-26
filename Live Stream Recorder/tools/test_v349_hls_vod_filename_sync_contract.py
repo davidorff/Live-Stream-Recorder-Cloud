@@ -89,8 +89,8 @@ class ActiveFilenameSynchronizationTests(unittest.TestCase):
         background = (ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
         self.assertNotIn('"debugger"', manifest)
         self.assertNotIn("chrome.debugger", background)
-        self.assertIn('const HLS_BRIDGE_VERSION = "V363";', background)
-        self.assertIn('APP_VERSION = "V363"', APP)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V365";', background)
+        self.assertIn('APP_VERSION = "V365"', APP)
 
 
 if __name__ == "__main__":

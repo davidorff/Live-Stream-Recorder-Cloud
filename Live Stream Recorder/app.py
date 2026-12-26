@@ -1,7 +1,7 @@
 # V243 CI rerun trigger: Bridge V186 inherited regression expectations corrected
 # V243 SoccerFull HLS text-manifest and PNG/iTXt VOD support
 # -*- coding: utf-8 -*-
-"""LiveStream Recorder V363 - parent-frame XHR response to Worker-source direct probe; browser payload capture disabled.
+"""LiveStream Recorder V366 - evidence TTL restoration and bounded YouTube probe retries; browser payload capture disabled.
 
 Realtime HLS/DASH recording to fragmented MP4 (with safe TS fallback) plus direct finite-media downloads to original containers, capability-aware HLS AAC sample-clock correction and diagnostics, persistent stream list/settings, multi-select UI,
 context menu, external-player playlist addition, date-stamped filenames, stream-URL-based de-duplication,
@@ -72,6 +72,15 @@ from hls_diagnostic_compaction import (
     compact_hls_diag_detail_v348,
     diagnostic_compaction_schema_v348,
 )
+from hls_runtime_policy_v366 import (
+    EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366,
+    EVIDENCE_TTL_SECONDS_V366,
+    cleanup_expired_evidence_v366,
+    dash_source_fingerprint_v366,
+    youtube_probe_retry_policy_v366,
+    load_youtube_probe_backoff_cache_v366,
+    save_youtube_probe_backoff_cache_v366,
+)
 from mse_lossless_recovery import recover_mse_track_payloads_v359
 from mse_capture_lifecycle_v360 import MseCaptureLifecycleV360
 from mse_capture_ui_progress_v361 import MseCaptureUiProgressV361
@@ -81,7 +90,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V363"
+APP_VERSION = "V366"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -2124,10 +2133,15 @@ HLS_DIAG_LOCK = threading.Lock()
 APP_CRASH_LOG_PATH = APP_DIR / "app_crash.log"
 HLS_SOURCE_EVIDENCE_DIR = APP_DATA_DIR / "hls_source_evidence"
 HLS_SOURCE_EVIDENCE_SESSION_DIR = HLS_SOURCE_EVIDENCE_DIR
+_HLS_SOURCE_EVIDENCE_CLEANUP_STOP = threading.Event()
+_HLS_SOURCE_EVIDENCE_CLEANUP_LOCK = threading.RLock()
+_HLS_SOURCE_EVIDENCE_CLEANUP_THREAD = None
 # Persist only the known-good YouTube player-client name per video ID. Never persist
 # signed media URLs, cookies, PO tokens, request headers, or account credentials.
 YOUTUBE_RAM_CLIENT_CACHE_PATH = APP_DATA_DIR / "youtube_ram_client_cache.json"
 YOUTUBE_RAM_CLIENT_CACHE_LOCK = threading.RLock()
+YOUTUBE_PROBE_BACKOFF_PATH = APP_DATA_DIR / "youtube_probe_backoff.json"
+YOUTUBE_PROBE_BACKOFF_LOCK = threading.RLock()
 YOUTUBE_RAM_CLIENT_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60
 YOUTUBE_RAM_CLIENT_ALLOWLIST = {"web_embedded", "tv"}
 # V123's supplied real-world log proves this video succeeds with web_embedded after
@@ -4494,25 +4508,83 @@ def start_hls_diagnostic_session():
             pass
 
 
+def _run_hls_source_evidence_cleanup_v366(trigger):
+    """Run one safe, bounded TTL pass and emit a single aggregate result."""
+    try:
+        with _HLS_SOURCE_EVIDENCE_CLEANUP_LOCK:
+            counts = cleanup_expired_evidence_v366(
+                HLS_SOURCE_EVIDENCE_DIR,
+                HLS_SOURCE_EVIDENCE_SESSION_DIR,
+                now=time.time(),
+                ttl_seconds=EVIDENCE_TTL_SECONDS_V366,
+            )
+        hls_diag(
+            "HLS_SOURCE_EVIDENCE_CLEANUP_SUMMARY_V366",
+            "",
+            "; ".join(f"{key}={value}" for key, value in counts.items())
+            + f"; ttl_seconds={EVIDENCE_TTL_SECONDS_V366}; trigger={trigger}; "
+            "active_session_protected=True; symlinks_and_reparse_points_followed=False; "
+            "cleanup_scope=hls_source_evidence_only",
+        )
+        return counts
+    except Exception as exc:
+        hls_diag(
+            "HLS_SOURCE_EVIDENCE_CLEANUP_FAILED_V366",
+            "",
+            f"trigger={trigger}; error={type(exc).__name__}:{str(exc)[:180]}; "
+            "recording_start_blocked=False; existing_evidence_preserved_on_failure=True",
+        )
+        return None
+
+
+def _hls_source_evidence_cleanup_loop_v366():
+    """Repeat evidence cleanup every 24 hours while the application is alive."""
+    while not _HLS_SOURCE_EVIDENCE_CLEANUP_STOP.wait(EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366):
+        if SHARED.closing:
+            return
+        _run_hls_source_evidence_cleanup_v366("periodic-24h")
+
+
+def _start_hls_source_evidence_cleanup_thread_v366():
+    global _HLS_SOURCE_EVIDENCE_CLEANUP_THREAD
+    try:
+        current = _HLS_SOURCE_EVIDENCE_CLEANUP_THREAD
+        if current is not None and current.is_alive():
+            return
+        _HLS_SOURCE_EVIDENCE_CLEANUP_STOP.clear()
+        thread = threading.Thread(
+            target=_hls_source_evidence_cleanup_loop_v366,
+            name="LSR-HLS-Evidence-TTL-Cleanup",
+            daemon=True,
+        )
+        _HLS_SOURCE_EVIDENCE_CLEANUP_THREAD = thread
+        thread.start()
+        hls_diag(
+            "HLS_SOURCE_EVIDENCE_CLEANUP_SCHEDULER_STARTED_V366",
+            "",
+            f"interval_seconds={EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366}; "
+            f"ttl_seconds={EVIDENCE_TTL_SECONDS_V366}; daemon=True",
+        )
+    except Exception as exc:
+        hls_diag(
+            "HLS_SOURCE_EVIDENCE_CLEANUP_SCHEDULER_FAILED_V366",
+            "",
+            f"error={type(exc).__name__}:{str(exc)[:160]}; "
+            "startup_cleanup_still_attempted=True; recording_start_blocked=False",
+        )
+
+
 def prepare_hls_source_evidence_directory():
-    """Create a new evidence session without deleting or pruning any prior evidence."""
+    """Expire only 24-hour-old evidence, then create and protect this run's session."""
     global HLS_SOURCE_EVIDENCE_SESSION_DIR
     root = Path(HLS_SOURCE_EVIDENCE_DIR)
 
-    def emit(event, detail):
-        try:
-            hls_diag(event, "", detail[:900])
-        except Exception:
-            pass
-
     try:
-        # Preserve the evidence root and every existing child. In particular,
-        # no TTL-based unlink(), rmdir(), or recursive cleanup is permitted.
         try:
-            root_info = root.lstat()
-        except FileNotFoundError:
             root.mkdir(parents=True, exist_ok=True)
             root_info = root.lstat()
+        except Exception as exc:
+            raise OSError(f"evidence-root-create-or-stat-failed:{type(exc).__name__}") from exc
 
         root_reparse = (
             stat.S_ISLNK(root_info.st_mode)
@@ -4521,12 +4593,19 @@ def prepare_hls_source_evidence_directory():
         if not stat.S_ISDIR(root_info.st_mode) or root_reparse:
             raise OSError("hls-source-evidence-root-is-not-a-plain-directory")
 
-        emit(
-            "HLS_SOURCE_EVIDENCE_CLEANUP_DISABLED",
-            f"root={root}; prior_evidence_scanned=False; prior_evidence_deleted=False; "
-            "ttl_cleanup=False; empty_directory_removal=False; "
-            "recursive_root_delete=False; evidence_preservation=True",
+        # Startup pass mirrors the original V335 policy. The active session is
+        # assigned immediately afterwards and is excluded from every later pass.
+        HLS_SOURCE_EVIDENCE_SESSION_DIR = None
+        _run_hls_source_evidence_cleanup_v366("app-start")
+
+        # Re-check root before creating a session; never write through a link.
+        root_info = root.lstat()
+        root_reparse = (
+            stat.S_ISLNK(root_info.st_mode)
+            or bool(int(getattr(root_info, "st_file_attributes", 0) or 0) & 0x400)
         )
+        if not stat.S_ISDIR(root_info.st_mode) or root_reparse:
+            raise OSError("hls-source-evidence-root-changed-before-session-create")
 
         session_name = (
             f"session-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-"
@@ -4543,20 +4622,23 @@ def prepare_hls_source_evidence_directory():
             raise OSError("hls-source-evidence-session-is-not-a-plain-directory")
 
         HLS_SOURCE_EVIDENCE_SESSION_DIR = session_dir
-        emit(
-            "HLS_SOURCE_EVIDENCE_SESSION_CREATED",
-            f"root={root}; session_dir={session_dir}; "
-            "prior_evidence_scanned=False; prior_evidence_deleted=False; "
-            "expired_previous_evidence_cleanup=False; active_session_protected=True; "
+        hls_diag(
+            "HLS_SOURCE_EVIDENCE_SESSION_CREATED_V366",
+            "",
+            f"session_dir={session_dir}; ttl_seconds={EVIDENCE_TTL_SECONDS_V366}; "
+            "expired_files_only=True; active_session_protected=True; "
             "recording_start_blocked=False; recursive_root_delete=False",
         )
+        _start_hls_source_evidence_cleanup_thread_v366()
     except Exception as exc:
         HLS_SOURCE_EVIDENCE_SESSION_DIR = None
-        emit(
+        hls_diag(
             "HLS_SOURCE_EVIDENCE_ROOT_PREPARE_FAILED",
+            "",
             f"root={root}; error={type(exc).__name__}:{str(exc)[:180]}; "
-            "recording_start_blocked=False; evidence_cleanup_disabled=True",
+            "recording_start_blocked=False; existing_evidence_preserved_on_failure=True",
         )
+
 
 _GUI_HEARTBEAT_LOCK = threading.Lock()
 _GUI_HEARTBEAT_LAST = time.monotonic()
@@ -5642,6 +5724,21 @@ def remember_hls_browser_resource_context(
         unpartitioned_cookie_count=unpartitioned_cookie_count,
     )
 
+
+def refresh_hls_browser_resource_context(
+    *, raw_url: str, browser_status: int, tab_id: int, frame_id: int,
+    page_url: str, referer: str = "", response_size: int = 0,
+    resource_type: str = "", frame_document_id: str = "",
+) -> bool:
+    """Advance freshness only for an existing exact URL/document context row."""
+    identity = page_identity(best_source_page_url(page_url, referer))
+    if not identity:
+        return False
+    return HLS_BROWSER_CONTEXT_CACHE.touch(
+        raw_url=raw_url, browser_status=browser_status, tab_id=tab_id,
+        frame_id=frame_id, page_identity=identity, frame_document_id=frame_document_id,
+        resource_type=resource_type, response_size=response_size,
+    )
 
 def hls_browser_resource_context_for_fragment(
     stream: dict, fragment_url: str, *, playlist=None, max_age_seconds=None,
@@ -14318,6 +14415,11 @@ def save_state_data(folder=None):
                                          (item.get("temp_stage_roots") if isinstance(item.get("temp_stage_roots"), list) else [])
                                          if isinstance(value, (str, os.PathLike)) and str(value).strip()][-20:],
                     "youtube_temp_stage_dir": str(item.get("youtube_temp_stage_dir") or "")[:4096],
+                    "youtube_video_id": str(item.get("youtube_video_id") or "")[:32],
+                    "youtube_probe_failure_kind": str(item.get("youtube_probe_failure_kind") or "")[:32],
+                    "youtube_probe_fail_count": max(0, min(1000000, int(item.get("youtube_probe_fail_count", 0) or 0))),
+                    "youtube_probe_retry_after": max(0.0, float(item.get("youtube_probe_retry_after", 0) or 0)),
+                    "youtube_probe_failure_video_id": str(item.get("youtube_probe_failure_video_id") or "")[:32],
                     "last_duration": item.get("last_duration", 0),
                     "last_size": item.get("last_size", 0),
                     "mse_capture_id": str(item.get("mse_capture_id") or "")[:32],
@@ -17472,7 +17574,7 @@ class Handler(BaseHTTPRequestHandler):
                             response_size=worker_input_bytes,
                             page_host=candidate_host(candidate_stream.get("page_url") or candidate_stream.get("referer")),
                             frame_host=candidate_host(candidate_stream.get("frame_url")),
-                            max_age_seconds=4.0,
+                            max_age_seconds=20.0,
                         )
                         if matched_source.get("status") == "unique-exact-document-response-size":
                             break
@@ -17481,7 +17583,7 @@ class Handler(BaseHTTPRequestHandler):
                         hls_diag(
                             "HLS_WORKER_SOURCE_V363_CANDIDATE_REJECTED", "",
                             f"capture_id={str(_candidate_capture_id)[:8]}; "
-                            f"worker_input_bytes={worker_input_bytes}; "
+                            f"worker_input_bytes={worker_input_bytes}; candidate_max_age_seconds=20.0; "
                             f"candidate_status={str((matched_source or {}).get('status') or 'none')}; "
                             f"candidate_count={int((matched_source or {}).get('match_count', 0) or 0)}; "
                             "reason=not-one-fresh-exact-document-response; "
@@ -17653,7 +17755,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"capture_id={capture_id[:8]}; source_host={source_host}; "
                     f"worker_source_match={source_match_status}; body_identity_match={body_identity_match}; "
                     f"browser_status={browser_status}; browser_response_bytes={response_size}; "
-                    f"worker_input_bytes={worker_input_bytes}; direct_http_status={probe_status}; "
+                    f"worker_input_bytes={worker_input_bytes}; source_candidate_age_ms={source_age_ms}; candidate_max_age_seconds=20000; direct_http_status={probe_status}; "
                     f"range_probe_bytes={probe_bytes}; same_host_final={same_host_final}; "
                     f"cookie_applied={bool(cookie_host)}; request_header_names={','.join(sorted(request_headers.keys()))}; "
                     f"direct_access={direct_access}; error={probe_error or 'none'}; "
@@ -18002,6 +18104,7 @@ class Handler(BaseHTTPRequestHandler):
                 registered_document_id = str(obj.get("document_id") or "").strip()[:256]
                 worker_source_candidate_stored = False
                 worker_source_url_candidate_stored = False
+                hls_browser_context_refreshed = False
                 source_url = obj.get("source_url", "")
                 if source_url and (
                     not isinstance(source_url, str) or len(source_url) > 8192
@@ -18024,10 +18127,11 @@ class Handler(BaseHTTPRequestHandler):
                         request_start_observed=request_start_observed,
                     )
                 if (
-                    event_name == "response-headers" and source_url
+                    event_name in {"response-headers", "response-complete"} and source_url
                     and method == "GET" and resource_type == "xmlhttprequest"
                     and status in (200, 206)
                 ):
+                    # A slow response may reach Worker AES-CBC only at body completion.
                     worker_source_url_candidate_stored = BROWSER_PLAYER_WORKER_SOURCE_URL_CACHE_V363.store(
                         raw_url=source_url, url_fingerprint=url_hash,
                         tab_id=tab_id, frame_id=frame_id, document_id=registered_document_id,
@@ -18048,26 +18152,32 @@ class Handler(BaseHTTPRequestHandler):
                             active_stream = active_rec.get("stream") if isinstance(active_rec.get("stream"), dict) else {}
                             source_page_url = str(active_stream.get("page_url") or obj.get("source_page_url") or "")
                             source_referer = str(active_stream.get("referer") or obj.get("source_referer") or "")
-                            source_headers = obj.get("source_request_headers")
-                            if not isinstance(source_headers, dict):
-                                source_headers = {}
-                            remember_hls_browser_resource_context(
-                                raw_url=source_url, browser_status=status,
-                                tab_id=tab_id, frame_id=frame_id,
-                                page_url=source_page_url,
-                                cookie=str(obj.get("source_cookie") or ""),
-                                cookie_host=str(obj.get("source_cookie_host") or ""),
-                                referer=source_referer,
-                                origin=str(obj.get("source_origin") or ""),
-                                user_agent=str(obj.get("source_user_agent") or ""),
-                                request_headers=source_headers,
-                                resource_type=resource_type, response_mime=mime,
-                                response_size=content_length,
-                                frame_url=str(active_stream.get("frame_url") or ""),
-                                parent_frame_url=str(active_stream.get("parent_frame_url") or ""),
-                                frame_document_id=registered_document_id,
-                                cookie_source=str(obj.get("source_cookie_source") or "none"),
-                            )
+                            if event_name == "response-headers":
+                                source_headers = obj.get("source_request_headers")
+                                if not isinstance(source_headers, dict):
+                                    source_headers = {}
+                                remember_hls_browser_resource_context(
+                                    raw_url=source_url, browser_status=status,
+                                    tab_id=tab_id, frame_id=frame_id, page_url=source_page_url,
+                                    cookie=str(obj.get("source_cookie") or ""),
+                                    cookie_host=str(obj.get("source_cookie_host") or ""),
+                                    referer=source_referer, origin=str(obj.get("source_origin") or ""),
+                                    user_agent=str(obj.get("source_user_agent") or ""),
+                                    request_headers=source_headers, resource_type=resource_type,
+                                    response_mime=mime, response_size=content_length,
+                                    frame_url=str(active_stream.get("frame_url") or ""),
+                                    parent_frame_url=str(active_stream.get("parent_frame_url") or ""),
+                                    frame_document_id=registered_document_id,
+                                    cookie_source=str(obj.get("source_cookie_source") or "none"),
+                                )
+                            elif event_name == "response-complete":
+                                # Completion has no new credentials; preserve the header row.
+                                hls_browser_context_refreshed = refresh_hls_browser_resource_context(
+                                    raw_url=source_url, browser_status=status,
+                                    tab_id=tab_id, frame_id=frame_id, page_url=source_page_url,
+                                    referer=source_referer, response_size=content_length,
+                                    resource_type=resource_type, frame_document_id=registered_document_id,
+                                )
 
                 if SHARED.closing:
                     self._json_reply(503, {"ok": False, "error": "프로그램 종료 중"})
@@ -18090,6 +18200,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"request_start_observed={request_start_observed}; "
                     f"worker_source_candidate_stored={worker_source_candidate_stored}; "
                     f"worker_source_url_candidate_stored={worker_source_url_candidate_stored}; "
+                    f"hls_browser_context_refreshed={hls_browser_context_refreshed}; "
                     f"tab_id={tab_id}; frame_id={frame_id}; "
                     "full_url_logged=False; query_values_logged=False; headers_logged=False; "
                     "cookie_values_logged=False; authorization_logged=False; "
@@ -20295,6 +20406,10 @@ class App(tk.Tk):
         self._history_save_after_id = None
         self._history_save_folder_snapshot = None
         self._youtube_probe_errors = {}
+        self._youtube_probe_backoff_logged = {}
+        self._youtube_probe_backoff_by_video_id = load_youtube_probe_backoff_cache_v366(
+            YOUTUBE_PROBE_BACKOFF_PATH
+        )
         stored = load_state_data()
         default_folder = str(Path.home() / "Videos" / "LiveRecordings")
         self.folder_1 = tk.StringVar(value=str(stored.get("folder_1") or stored.get("folder") or default_folder))
@@ -20966,13 +21081,132 @@ class App(tk.Tk):
             else:
                 self._queue_youtube_probe(url)
 
+    def _persist_youtube_probe_backoff_cache_v366(self):
+        try:
+            with YOUTUBE_PROBE_BACKOFF_LOCK:
+                snapshot = {
+                    str(video_id): dict(entry)
+                    for video_id, entry in self._youtube_probe_backoff_by_video_id.items()
+                    if isinstance(video_id, str) and isinstance(entry, dict)
+                }
+                saved = save_youtube_probe_backoff_cache_v366(
+                    YOUTUBE_PROBE_BACKOFF_PATH, snapshot
+                )
+            if not saved:
+                hls_diag(
+                    "YOUTUBE_INFO_PROBE_BACKOFF_CACHE_SAVE_FAILED_V366",
+                    "",
+                    f"file={YOUTUBE_PROBE_BACKOFF_PATH.name}; entries={len(snapshot)}; "
+                    "recording_start_blocked=False",
+                )
+            return bool(saved)
+        except Exception as exc:
+            hls_diag(
+                "YOUTUBE_INFO_PROBE_BACKOFF_CACHE_SAVE_FAILED_V366",
+                "",
+                f"error={type(exc).__name__}:{str(exc)[:140]}; recording_start_blocked=False",
+            )
+            return False
+
     def _queue_youtube_probe(self, url, force=False, priority_release=False):
         if self.closing or url in self._youtube_probing:
             return
         existing_item = self.stream_copy(url) or {}
         if existing_item.get("youtube_metadata_checked") and not force:
             return
-        video_id = youtube_video_id_from_url(existing_item.get("url") or url) or str(existing_item.get("youtube_video_id") or "")
+
+        video_id = youtube_video_id_from_url(existing_item.get("url") or url) or str(
+            existing_item.get("youtube_video_id") or ""
+        )
+        cached_backoff = {}
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            with YOUTUBE_PROBE_BACKOFF_LOCK:
+                cached_backoff = dict(self._youtube_probe_backoff_by_video_id.get(video_id) or {})
+        if cached_backoff:
+            row_failure_matches = str(existing_item.get("youtube_probe_failure_video_id") or "") == video_id
+            existing_item["youtube_probe_failure_kind"] = cached_backoff.get("failure_kind", "")
+            existing_item["youtube_probe_fail_count"] = max(
+                int(cached_backoff.get("failure_count", 0) or 0),
+                int(existing_item.get("youtube_probe_fail_count", 0) or 0) if row_failure_matches else 0,
+            )
+            existing_item["youtube_probe_retry_after"] = max(
+                float(cached_backoff.get("retry_after", 0) or 0),
+                float(existing_item.get("youtube_probe_retry_after", 0) or 0) if row_failure_matches else 0.0,
+            )
+            existing_item["youtube_probe_failure_video_id"] = video_id
+        explicit_user_request = bool(
+            force or url in self._youtube_start_requested or url in self._youtube_ram_start_requested
+        )
+
+        # A row that now points at a different YouTube video must not inherit the
+        # previous video's access-denied cooldown.
+        previous_failure_video_id = str(existing_item.get("youtube_probe_failure_video_id") or "")
+        if video_id and previous_failure_video_id and previous_failure_video_id != video_id:
+            with SHARED.lock:
+                current = SHARED.urls.get(url)
+                if current is not None:
+                    current["youtube_probe_failure_kind"] = ""
+                    current["youtube_probe_fail_count"] = 0
+                    current["youtube_probe_retry_after"] = 0.0
+                    current["youtube_probe_failure_video_id"] = ""
+                    current["youtube_video_id"] = video_id
+            self._youtube_probe_backoff_logged.pop(url, None)
+            hls_diag(
+                "YOUTUBE_INFO_PROBE_BACKOFF_RESET_V366",
+                existing_item.get("url") or url,
+                "reason=video-id-changed; previous-failure-not-carried-forward=True",
+            )
+            existing_item["youtube_probe_retry_after"] = 0
+            existing_item["youtube_probe_fail_count"] = 0
+            existing_item["youtube_probe_failure_video_id"] = ""
+
+        try:
+            retry_after = max(0.0, float(existing_item.get("youtube_probe_retry_after", 0) or 0))
+        except (TypeError, ValueError, OverflowError):
+            retry_after = 0.0
+        now = time.time()
+        if retry_after > now and not explicit_user_request:
+            if self._youtube_probe_backoff_logged.get(url) != retry_after:
+                remaining = max(1, int(retry_after - now))
+                self._youtube_probe_backoff_logged[url] = retry_after
+                hls_diag(
+                    "YOUTUBE_INFO_PROBE_BACKOFF_ACTIVE_V366",
+                    existing_item.get("url") or url,
+                    f"failure_kind={existing_item.get('youtube_probe_failure_kind') or 'unknown'}; "
+                    f"retry_in_seconds={remaining}; automatic_probe_suppressed=True; "
+                    "detection_and_recording_observation_unchanged=True",
+                )
+            return
+        if retry_after > 0 and retry_after <= now:
+            self._youtube_probe_backoff_logged.pop(url, None)
+            hls_diag(
+                "YOUTUBE_INFO_PROBE_BACKOFF_RELEASED_V366",
+                existing_item.get("url") or url,
+                "retry_deadline_reached=True; automatic_probe_allowed=True",
+            )
+        elif retry_after > now and explicit_user_request:
+            hls_diag(
+                "YOUTUBE_INFO_PROBE_BACKOFF_BYPASSED_V366",
+                existing_item.get("url") or url,
+                f"reason={'force' if force else 'explicit-record-request'}; "
+                "user_requested_probe=True",
+            )
+            # A force request made while the engine is unavailable must still
+            # bypass this cooldown when the queued probe resumes after installation.
+            cache_entry = dict(cached_backoff or {})
+            if cache_entry:
+                cache_entry["retry_after"] = 0.0
+                cache_entry["updated_at"] = now
+                with YOUTUBE_PROBE_BACKOFF_LOCK:
+                    self._youtube_probe_backoff_by_video_id[video_id] = cache_entry
+                self._persist_youtube_probe_backoff_cache_v366()
+            with SHARED.lock:
+                current = SHARED.urls.get(url)
+                if current is not None:
+                    current["youtube_probe_retry_after"] = 0.0
+            existing_item["youtube_probe_retry_after"] = 0.0
+            self._youtube_probe_backoff_logged.pop(url, None)
+
         inflight_url = self._youtube_probe_inflight_video_ids.get(video_id) if video_id else None
         if inflight_url and inflight_url != url:
             self._youtube_probe_aliases_by_url.setdefault(inflight_url, set()).add(url)
@@ -20989,16 +21223,11 @@ class App(tk.Tk):
                     for active_rec in SHARED.recorders.values())
             # Protect only background/automatic discovery while a YouTube RAM
             # start is initializing or actively receiving its first data. A
-            # user's explicit disk-download click is an independent job and must
-            # not wait for the RAM stream to stop; the shared concurrency limit
-            # in start_youtube_urls still governs the actual recorder count.
+            # user's explicit disk-download click is an independent job.
             manual_disk_start = url in self._youtube_start_requested
             ram_priority_pending = bool(self._youtube_ram_start_requested)
             if (ram_youtube_active or ram_priority_pending) and not manual_disk_start:
                 self._youtube_probe_deferred_ram.add(url)
-                # Quality sweeps can revisit the same saved row every few seconds
-                # while RAM capture is active. Emit one deferral event per URL and
-                # summarize the batch when it is resumed, instead of flooding logs.
                 if url not in self._youtube_probe_deferred_logged:
                     self._youtube_probe_deferred_logged.add(url)
                     hls_diag("YOUTUBE_INFO_PROBE_DEFERRED_RAM_PRIORITY", existing_item.get("url") or url,
@@ -21006,9 +21235,6 @@ class App(tk.Tk):
                              "reason=background-probe-yields-to-ram-start; deduplicated=True")
                 return
             if manual_disk_start and (ram_youtube_active or ram_priority_pending):
-                # A row can have been deferred by an earlier automatic scan before
-                # the user pressed Start. Remove that stale queue marker now that
-                # this exact row is being promoted to an explicit disk job.
                 self._youtube_probe_deferred_ram.discard(url)
                 self._youtube_probe_deferred_logged.discard(url)
                 hls_diag("YOUTUBE_INFO_PROBE_RAM_CONCURRENT_ALLOWED", existing_item.get("url") or url,
@@ -21036,9 +21262,13 @@ class App(tk.Tk):
         with SHARED.lock:
             if url in SHARED.urls:
                 SHARED.urls[url]["last_note"] = "YouTube 영상 정보를 확인하는 중"
+                SHARED.urls[url]["youtube_probe_retry_after"] = 0.0
+                if video_id:
+                    SHARED.urls[url]["youtube_video_id"] = video_id
         self.refresh_row_values(url)
         hls_diag("YOUTUBE_INFO_PROBE_START", item.get("url") or url,
-                 f"page_type={item.get('youtube_page_type','')}; engine={YTDLP_YOUTUBE.name}; deno={DENO_YOUTUBE.name}")
+                 f"page_type={item.get('youtube_page_type','')}; engine={YTDLP_YOUTUBE.name}; deno={DENO_YOUTUBE.name}; "
+                 f"explicit_user_request={explicit_user_request}; backoff_applied={not explicit_user_request}")
         threading.Thread(target=self._youtube_probe_worker, args=(url, dict(item)), daemon=True,
                          name="LSR-YouTube-Probe-" + stream_iid(url)[:8]).start()
 
@@ -21316,6 +21546,12 @@ class App(tk.Tk):
         video_id_inflight = self._youtube_probe_video_id_by_url.pop(url, "")
         if video_id_inflight and self._youtube_probe_inflight_video_ids.get(video_id_inflight) == url:
             self._youtube_probe_inflight_video_ids.pop(video_id_inflight, None)
+        current_row_for_video_id = self.stream_copy(url) or {}
+        video_id = (
+            video_id_inflight
+            or youtube_video_id_from_url(current_row_for_video_id.get("url") or url)
+            or str(current_row_for_video_id.get("youtube_video_id") or "")
+        )
         aliases = sorted(self._youtube_probe_aliases_by_url.pop(url, set()))
         should_start = url in self._youtube_start_requested or url in self._youtube_auto_start_requested
         should_start_ram = url in self._youtube_ram_start_requested
@@ -21355,6 +21591,10 @@ class App(tk.Tk):
                                           "acodec": str(fmt.get("acodec") or "")[:32]})
             format_candidates.sort(key=lambda x: (x["height"], x["width"]), reverse=True)
             format_candidates = format_candidates[:80]
+            success_backoff_video_id = (
+                video_id_inflight if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id_inflight)
+                else (video_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) else "")
+            )
             with SHARED.lock:
                 target = SHARED.urls.get(url)
                 if target:
@@ -21374,6 +21614,11 @@ class App(tk.Tk):
                                    "youtube_duration": duration, "youtube_height": height,
                                    "youtube_format_candidates": format_candidates,
                                    "last_note": ("실시간 방송 감지" if is_live else ("방송 시작 전(예약 녹화는 지원하지 않음)" if live_status == "is_upcoming" else "YouTube 영상 확인 완료"))})
+                    target["youtube_probe_failure_kind"] = ""
+                    target["youtube_probe_fail_count"] = 0
+                    target["youtube_probe_retry_after"] = 0.0
+                    target["youtube_probe_failure_video_id"] = ""
+                    self._youtube_probe_backoff_logged.pop(url, None)
                     if not target.get("title_source") or target.get("title_source") == "fallback":
                         target["title_source"] = "yt-dlp"
                     refresh_detected_filename_before_first_session(target, preferred_title)
@@ -21388,6 +21633,10 @@ class App(tk.Tk):
                     if not ram_quality_verified:
                         target.update({"quality": "-", "quality_source": "metadata-candidates-unverified",
                                        "quality_probe_state": "candidates-ready" if format_candidates else "no-candidates"})
+            if success_backoff_video_id:
+                with YOUTUBE_PROBE_BACKOFF_LOCK:
+                    self._youtube_probe_backoff_by_video_id.pop(success_backoff_video_id, None)
+                self._persist_youtube_probe_backoff_cache_v366()
             self._youtube_probe_errors.pop(url, None)
             hls_diag("YOUTUBE_INFO_PROBE_DONE", result.get("webpage_url") or url,
                      f"video_id={video_id}; is_live={is_live}; live_status={live_status}; duration={duration}; height={height}; "
@@ -21444,12 +21693,59 @@ class App(tk.Tk):
                 self._youtube_ram_start_requested.discard(url)
                 hls_diag("YOUTUBE_RAM_DEFERRED_FAILED", url,
                          "metadata_probe_failed=True; automatic_start=False; reason=" + str(error)[:220])
+            retry_policy = None
+            failure_video_id = video_id_inflight or youtube_video_id_from_url(
+                (self.stream_copy(url) or {}).get("url") or url
+            )
+            with YOUTUBE_PROBE_BACKOFF_LOCK:
+                persisted_backoff = dict(
+                    self._youtube_probe_backoff_by_video_id.get(failure_video_id) or {}
+                ) if re.fullmatch(r"[A-Za-z0-9_-]{11}", failure_video_id) else {}
             with SHARED.lock:
                 target = SHARED.urls.get(url)
                 if target:
+                    row_failure_matches = (
+                        str(target.get("youtube_probe_failure_video_id") or "") == failure_video_id
+                    )
+                    previous_failures = max(
+                        int(persisted_backoff.get("failure_count", 0) or 0),
+                        int(target.get("youtube_probe_fail_count", 0) or 0) if row_failure_matches else 0,
+                    )
+                    retry_policy = youtube_probe_retry_policy_v366(error, previous_failures)
                     target["youtube_metadata_checked"] = False
                     target["ram_start_pending"] = False
-                    target["last_note"] = "YouTube RAM 시작 준비 실패 — 엔진 업데이트 또는 접근 권한 상태 확인 필요"
+                    target["youtube_probe_failure_kind"] = retry_policy["kind"]
+                    target["youtube_probe_fail_count"] = retry_policy["failure_count"]
+                    target["youtube_probe_retry_after"] = time.time() + retry_policy["delay_seconds"]
+                    target["youtube_probe_failure_video_id"] = failure_video_id
+                    if failure_video_id:
+                        target["youtube_video_id"] = failure_video_id
+                    target["last_note"] = (
+                        "YouTube 접근 권한 확인 필요 — 자동 재조회 대기 중"
+                        if retry_policy["kind"] in ("po_token_required", "access_denied")
+                        else "YouTube 정보 조회 실패 — 자동 재시도 대기 중"
+                    )
+            cache_saved = False
+            if retry_policy and re.fullmatch(r"[A-Za-z0-9_-]{11}", failure_video_id):
+                cache_entry = {
+                    "failure_kind": retry_policy["kind"],
+                    "failure_count": retry_policy["failure_count"],
+                    "retry_after": time.time() + retry_policy["delay_seconds"],
+                    "updated_at": time.time(),
+                }
+                with YOUTUBE_PROBE_BACKOFF_LOCK:
+                    self._youtube_probe_backoff_by_video_id[failure_video_id] = cache_entry
+                cache_saved = self._persist_youtube_probe_backoff_cache_v366()
+            if retry_policy:
+                self._youtube_probe_backoff_logged[url] = time.time() + retry_policy["delay_seconds"]
+                hls_diag(
+                    "YOUTUBE_INFO_PROBE_RETRY_SCHEDULED_V366",
+                    (self.stream_copy(url) or {}).get("url") or url,
+                    f"failure_kind={retry_policy['kind']}; failure_count={retry_policy['failure_count']}; "
+                    f"retry_after_seconds={retry_policy['delay_seconds']}; "
+                    f"metadata_checked=False; success_not_assumed=True; "
+                    f"video_id_cache_saved={cache_saved}",
+                )
             if should_start:
                 self._youtube_start_requested.discard(url)
                 self._youtube_auto_start_requested.discard(url)
@@ -21457,6 +21753,7 @@ class App(tk.Tk):
             if re.search(r"(?i)(po.?token|403 forbidden)", error):
                 self._post_message("YouTube 인증 토큰 필요", "이 영상은 YouTube PO Token이 필요할 수 있습니다. 엔진을 최신 상태로 유지해도 제공자 토큰이 요구되는 영상은 접근 권한이 있어야 합니다. 보안 제한을 우회하지 않습니다.")
         self.render_streams()
+        self._schedule_stream_history_save()
         for alias_url in aliases:
             if alias_url == url or not self.stream_copy(alias_url):
                 continue
@@ -23032,6 +23329,27 @@ class App(tk.Tk):
                 item.setdefault("youtube_metadata_checked", False)
                 item.setdefault("youtube_is_live", False)
                 item.setdefault("youtube_live_status", "unknown")
+                item["youtube_video_id"] = str(
+                    item.get("youtube_video_id") or youtube_video_id_from_url(latest_url) or ""
+                )[:32]
+                failure_kind = str(item.get("youtube_probe_failure_kind") or "")
+                item["youtube_probe_failure_kind"] = (
+                    failure_kind if failure_kind in ("po_token_required", "access_denied", "transient", "probe_failed") else ""
+                )
+                try:
+                    item["youtube_probe_fail_count"] = max(
+                        0, min(1000000, int(item.get("youtube_probe_fail_count", 0) or 0))
+                    )
+                    item["youtube_probe_retry_after"] = max(
+                        0.0, float(item.get("youtube_probe_retry_after", 0) or 0)
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    item["youtube_probe_fail_count"] = 0
+                    item["youtube_probe_retry_after"] = 0.0
+                failure_video_id = str(item.get("youtube_probe_failure_video_id") or "")
+                item["youtube_probe_failure_video_id"] = (
+                    failure_video_id if re.fullmatch(r"[A-Za-z0-9_-]{11}", failure_video_id) else ""
+                )
             item.setdefault("last_capture_mode", "")
             legacy_memo = item.get("memo", item.get("ram_memo", ""))
             item["memo"] = str(legacy_memo or "")[:2000]
@@ -23826,12 +24144,13 @@ class App(tk.Tk):
         self.context_menu.add_command(label="원본 페이지로 바로가기", command=self.open_source_pages)
         self.context_menu.add_command(label="파일 위치 바로가기", command=self.open_file_location)
         self.context_menu.add_command(label="RAM 녹화로 보내기", command=self.send_to_ram_recording)
+        self.context_menu.add_command(label="YouTube 정보 다시 확인", command=self.recheck_youtube_metadata)
         # Delete/Shift+Delete remain keyboard shortcuts; list deletion and recycle
         # actions are intentionally not exposed in the right-click menu.
         self._context_menu_index = {
             "start": 0, "stop": 1, "inspect": 2, "copy": 3, "player": 4, "player_play": 5,
             "quality_1080": 7, "quality_720": 8, "quality_480": 9, "quality_360": 10,
-            "source_page": 12, "file_location": 13, "send_ram": 14,
+            "source_page": 12, "file_location": 13, "send_ram": 14, "youtube_recheck": 15,
         }
 
     def open_hls_diagnostic_log(self):
@@ -27037,6 +27356,13 @@ class App(tk.Tk):
                         if iid in getattr(self, "iid_to_url", {}) and self._tree_for_iid(iid) is self.list]
         self.context_menu.entryconfigure(
             menu_index["send_ram"], state="normal" if pane_label == "main" and disk_targets else "disabled")
+        youtube_retry_targets = [
+            url for url in urls
+            if str((self.stream_copy(url) or {}).get("protocol") or "").lower() == "youtube"
+            and not active_map.get(url) and url not in pending_urls and url not in deleting_urls
+        ]
+        self.context_menu.entryconfigure(
+            menu_index["youtube_recheck"], state="normal" if youtube_retry_targets else "disabled")
         try:
             self.context_menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -27472,9 +27798,20 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     current["quality"] = "-"
                     current["quality_source"] = "dash-output-resolution-pending"
                     current["quality_probe_state"] = "measure-after-record-start"
-            hls_diag("QUALITY_AUTO_INSPECTION_SKIPPED_DASH", item.get("url") or url,
-                     "reason=avoid-extra-manifest-and-initialization-requests; "
-                     "resolution=actual-ffmpeg-output-only; downloads_media=False")
+            dash_source_key = dash_source_fingerprint_v366(item.get("url") or url)
+            emit_dash_skip = False
+            with SHARED.lock:
+                current = SHARED.urls.get(url)
+                if current is None:
+                    emit_dash_skip = True
+                elif current.get("_quality_dash_skip_log_fingerprint_v366") != dash_source_key:
+                    current["_quality_dash_skip_log_fingerprint_v366"] = dash_source_key
+                    emit_dash_skip = True
+            if emit_dash_skip:
+                hls_diag("QUALITY_AUTO_INSPECTION_SKIPPED_DASH", item.get("url") or url,
+                         "reason=avoid-extra-manifest-and-initialization-requests; "
+                         "resolution=actual-ffmpeg-output-only; downloads_media=False; "
+                         f"source_fingerprint={dash_source_key}; deduplicated_per_source=True")
             return False
         # Resolve HLS VOD-vs-live before choosing the final-format inspection engine.
         if is_hls_vod_candidate(item) and not item.get("hls_vod_checked"):
@@ -28090,6 +28427,38 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             return
         hls_diag("CONTEXT_MENU_START_DISPATCH", "", f"rows={len(selected_iids)}")
         self._start_iids_by_pane(selected_iids, source="context-menu-record-start")
+
+    def recheck_youtube_metadata(self):
+        """Explicitly bypass automatic retry cooldown for selected YouTube rows."""
+        selected_iids = self._consume_context_menu_targets()
+        if not selected_iids:
+            messagebox.showinfo("안내", "정보를 다시 확인할 YouTube 항목을 선택하세요.", parent=self)
+            return
+        urls = []
+        for iid in selected_iids:
+            url = self.iid_to_url.get(iid)
+            if url and url not in urls:
+                urls.append(url)
+        queued = 0
+        skipped = 0
+        for url in urls:
+            item = self.stream_copy(url) or {}
+            if str(item.get("protocol") or "").lower() != "youtube":
+                skipped += 1
+                continue
+            if url in self._youtube_probing:
+                skipped += 1
+                hls_diag("YOUTUBE_INFO_MANUAL_RECHECK_SKIPPED", item.get("url") or url,
+                         "reason=probe-already-in-flight")
+                continue
+            self._queue_youtube_probe(url, force=True)
+            queued += int(url in self._youtube_probing or url in self._youtube_probe_pending)
+        hls_diag("YOUTUBE_INFO_MANUAL_RECHECK_REQUESTED_V366", "",
+                 f"selected={len(urls)}; queued={queued}; skipped={skipped}; cooldown_bypassed=True")
+        self.status.set(
+            f"YouTube 정보 재확인 {queued}개 항목을 요청했습니다."
+            + (f" (제외 {skipped}개)" if skipped else "")
+        )
 
     def start_all_recording(self):
         # Only currently detected rows are eligible for the bulk-start action.
@@ -43883,6 +44252,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             if self.closing:
                 return
             self.closing = True
+            _HLS_SOURCE_EVIDENCE_CLEANUP_STOP.set()
             SHARED.closing = True
             pending_history_save = getattr(self, "_history_save_after_id", None)
             if pending_history_save:

@@ -309,6 +309,48 @@ class HlsBrowserContextCache:
                     self._sessions.pop(old_key, None)
         return True
 
+    def touch(
+        self, *, raw_url, browser_status, tab_id, frame_id, page_identity,
+        frame_document_id, resource_type, response_size, now=None,
+    ):
+        """Refresh an existing exact request row without replacing credentials."""
+        try:
+            signature = _aes128_request_signature(raw_url)
+            status, tab, frame = int(browser_status), int(tab_id), int(frame_id)
+            document = str(frame_document_id or "").strip()[:256]
+            size = int(response_size)
+            current = time.time() if now is None else float(now)
+        except (TypeError, ValueError, OverflowError, UnicodeError):
+            return False
+        page = str(page_identity or "").strip()[:2048]
+        resource = re.sub(r"[^a-z0-9_-]", "", str(resource_type or "").lower())[:32]
+        fingerprint = str(signature.get("url_sha256") or "")
+        if (status not in (200, 206) or tab < 0 or frame < 0 or not document
+            or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in document)
+            or not page or resource != "xmlhttprequest" or size < 16384 or size > 67108864
+            or not re.fullmatch(r"[0-9a-f]{64}", fingerprint)):
+            return False
+        key = (tab, frame, page)
+        with self._lock:
+            self._expire(current)
+            session = self._sessions.get(key)
+            if not isinstance(session, dict):
+                return False
+            for row in session.get("entries", []):
+                try:
+                    exact = (row.get("url_sha256") == fingerprint
+                        and str(row.get("frame_document_id") or "").strip() == document
+                        and int(row.get("browser_status", 0) or 0) == status
+                        and int(row.get("response_size", 0) or 0) == size
+                        and str(row.get("resource_type") or "").lower() == resource)
+                except (TypeError, ValueError, OverflowError):
+                    exact = False
+                if exact:
+                    row["last_seen"] = max(current, float(row.get("last_seen", 0.0) or 0.0))
+                    session["updated_at"] = row["last_seen"]
+                    return True
+        return False
+
     def match_worker_response(
         self, *, tab_id, frame_id, document_id, response_size,
         now=None, max_age_seconds=30.0,
@@ -1635,7 +1677,7 @@ def sanitize_worker_source_v355(value, *, worker_input_bytes=0):
     }
 
 class BrowserPlayerWorkerSourceUrlCacheV363:
-    """Five-second raw URL cache for a unique exact-document Worker input candidate.
+    """Twenty-second raw URL cache for a unique exact-document Worker input candidate.
 
     The URL exists only in process memory for a short, bounded interval so the
     recorder can issue a one-byte direct-access probe. It is never returned by
@@ -1643,8 +1685,8 @@ class BrowserPlayerWorkerSourceUrlCacheV363:
     explicitly a candidate, not body-identity proof.
     """
 
-    def __init__(self, ttl_seconds=5.0, max_entries=256):
-        self.ttl_seconds = max(1.0, min(10.0, float(ttl_seconds)))
+    def __init__(self, ttl_seconds=20.0, max_entries=256):
+        self.ttl_seconds = max(1.0, min(30.0, float(ttl_seconds)))
         self.max_entries = max(32, min(512, int(max_entries)))
         self._lock = threading.RLock()
         self._entries = {}
@@ -1714,7 +1756,7 @@ class BrowserPlayerWorkerSourceUrlCacheV363:
 
     def match(
         self, *, tab_id, frame_id, document_id, response_size,
-        page_host="", frame_host="", now=None, max_age_seconds=4.0,
+        page_host="", frame_host="", now=None, max_age_seconds=20.0,
     ):
         try:
             tab, frame = int(tab_id), int(frame_id)

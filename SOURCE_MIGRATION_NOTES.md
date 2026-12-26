@@ -1,27 +1,34 @@
-# Source migration notes — Live Stream Recorder V363
+# Source migration notes — Live Stream Recorder V366
 
-## Origin
-- Private source repository: `davidorff/RenameLite`
-- Source branch: `work/lsr-v363-parent-response-source-probe-20261225`
-- Source HEAD: `dc0ac6d51124f3e346162567481456c3fbf50572`
-- Target repository: `davidorff/Live-Stream-Recorder-Cloud`
-- Only the Live Stream Recorder subtree was separated. The mixed RenameLite source and original commit history were not copied.
+## Repository separation
+
+- Dedicated public repository: `davidorff/Live-Stream-Recorder-Cloud`
+- Existing public source baseline: V363, commit `eeb48c13652e1b9286b4cb913dfef38ef88c0ef5`
+- V366 cloud-sync branch: `work/lsr-v366-cloud-sync-20261226`
+- V366 source input: `b270272a1f4b3a858fbe0fe3934eae50ee64c0e1`
+- App version: V366
+- Edge Bridge: V365 / manifest 0.53.0
+
+The existing private `davidorff/RenameLite` repository, its branches, history, Actions configuration, and RenameLite application are left untouched. Only the LSR runtime files and regression tests needed to move the already-public LSR cloud repository from V363 to V366 are synchronized.
 
 ## Included
-- Current V363 application and its Python support modules.
-- Edge Bridge manifest and scripts.
-- HLS engine sources, generated worker bundle, and engine regression tests.
-- Current supporting tools and bundled urllib3 source/license material.
-- V332–V363 observer/source-correlation contract tests and V363 build/changelog/test report files.
-- Manual-only V363 GitHub-hosted validation workflow.
+
+- V366 app and runtime policy module.
+- V365 Bridge background and manifest update.
+- V365 HLS browser-context and single-MP4 writer updates.
+- V332–V366 tests needed by the V366 cloud validation workflow.
+- V366 build information, changelog, patch notes, and pending test report.
+- Separate manual-only V366 GitHub Actions workflow.
 
 ## Excluded
-- RenameLite code and workflows.
-- The original repository's commit history and unrelated branches.
-- Old LSR V100–V331 version-report accumulation and older historical tool tests.
-- Crash log, diagnostic logs, obsolete packaged releases, portable Python payloads, and unrelated project folders.
 
-## Validation scope and limits
-The migrated workflow retains V363's source policy tests, JavaScript/Python syntax checks, inherited regression tests, strict source ZIP allowlist, ZIP CRC test, SHA-256 calculation, and Draft Release verification.
+- RenameLite source and other unrelated applications.
+- Original private-repository Git history and unrelated branches.
+- `app_crash.log`, diagnostic logs, user-specific settings, cookies, credentials, browser profiles, caches, recording output, and temporary media.
+- Legacy V100–V331 report accumulation and obsolete release/package files not required by the active V366 runtime.
 
-V363 deliberately keeps CDP prohibited and browser MSE/decrypted Worker payload capture disabled. Its direct HTTP Range probe reads at most one byte. The source package is not a standalone Windows executable; complete independent recording and real user-PC recording behavior are not claimed as verified by CI.
+## Validation and release scope
+
+The V366 workflow runs on a standard GitHub-hosted `ubuntu-24.04` runner and is manual-only. It checks source-scope allowlisting, Bridge V365 identity and no-CDP policy, Python/JavaScript syntax, V366 evidence TTL and YouTube backoff, inherited HLS/Worker/MSE regressions, and the source overlay ZIP CRC/SHA-256.
+
+The output is a V363-to-V366 source/update overlay and Draft Release, not a standalone Windows EXE. Cloud tests do not prove end-to-end recording behavior on the user's Edge/browser environment; that still requires real user-PC verification.

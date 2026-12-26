@@ -1,0 +1,27 @@
+V366 테스트 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+예정 검증:
+- Python 문법 및 AST 구문 검사
+- V366 신규 정책 테스트
+  - 24시간 TTL 파일 정리
+  - 활성 세션 파일 보호
+  - 심볼릭 링크 루트 거부 및 링크 미추적
+  - 오래된 하위 디렉터리 정리
+  - YouTube 접근 거부 10/30/60분 backoff
+  - YouTube PO Token 및 HTTP 403 분류
+  - 네트워크 오류 30/60/120/300초 backoff
+  - DASH signed query 회전에도 fingerprint 안정성 유지
+  - 수동 재확인 및 녹화 요청의 backoff 우회
+  - backoff 상태 sidecar 저장 및 재시작 유지
+  - sidecar에 URL·쿠키·PO Token·Authorization 헤더 미저장 확인
+- V365 FMP4 overlap log diet 회귀 검사
+- V348 log diet / V263 HTTP 진단 정책 검사
+- V332~V365 브라우저 관찰, Worker/MSE 및 기록 정책 회귀 검사
+- 변경 파일 allowlist 및 기존 주요 기능 보존 계약 검사
+- Source ZIP allowlist, CRC32 및 SHA-256 검사
+- GitHub Draft Release 업로드 digest 확인
+
+실기기 녹화 및 실제 Edge 브라우저 재생 검증은 별도입니다.
+독립 실행 EXE 패키징은 본 V366 소스 오버레이 작업에 포함하지 않습니다.

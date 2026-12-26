@@ -1,0 +1,400 @@
+name: LSR V366 evidence TTL and YouTube retry backoff
+
+# Manual dispatch only: do not consume or repeatedly fail free runners on every source commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v366-evidence-ttl-youtube-backoff
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout V366 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify source scope and preserved feature baseline
+        shell: bash
+        env:
+          BASE_SHA: eeb48c13652e1b9286b4cb913dfef38ef88c0ef5
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          base = "8c8ec5ad32e996079b0cf5b280c816e6e761a7be"
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", base, "HEAD"], text=True
+          ).splitlines())
+          allowed = {
+              ".github/workflows/lsr-v366-evidence-ttl-youtube-backoff.yml",
+              "README.md",
+              "SOURCE_MIGRATION_NOTES.md",
+              "Live Stream Recorder/app.py",
+              "Live Stream Recorder/edge_extension/background.js",
+              "Live Stream Recorder/edge_extension/manifest.json",
+              "Live Stream Recorder/hls_browser_context.py",
+              "Live Stream Recorder/hls_engine/single_mp4.py",
+              "Live Stream Recorder/hls_runtime_policy_v366.py",
+              "Live Stream Recorder/tools/test_v263_log_diet.py",
+              "Live Stream Recorder/tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "Live Stream Recorder/tools/test_v333_player_response_header_trace_contract.cjs",
+              "Live Stream Recorder/tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "Live Stream Recorder/tools/test_v335_blob_worker_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v337_mse_append_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v349_hls_vod_filename_sync_contract.py",
+              "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
+              "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
+              "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v362_worker_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v363_parent_response_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v364_response_complete_refresh.py",
+              "Live Stream Recorder/tools/test_v364_response_complete_refresh_contract.cjs",
+              "Live Stream Recorder/tools/test_v365_fmp4_overlap_log_diet.py",
+              "Live Stream Recorder/tools/test_v365_worker_source_freshness_contract.cjs",
+              "Live Stream Recorder/tools/test_v365_worker_source_freshness_window.py",
+              "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "Live Stream Recorder/V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_BUILD_INFO.json",
+              "Live Stream Recorder/V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_CHANGELOG_KO.txt",
+              "Live Stream Recorder/V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_TEST_REPORT_KO.txt",
+              "Live Stream Recorder/V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_PATCH_README_KO.txt",
+          }
+          if changed - allowed:
+              raise SystemExit(f"Unexpected changed paths: {sorted(changed - allowed)}")
+          required = {
+              "Live Stream Recorder/app.py",
+              "Live Stream Recorder/hls_runtime_policy_v366.py",
+              "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
+          }
+          if not required.issubset(changed):
+              raise SystemExit(f"Required V366 changes missing: {sorted(required - changed)}")
+          if not changed.issubset(allowed):
+              raise SystemExit("Changed paths escaped the V366 allowlist")
+
+          root = Path("Live Stream Recorder")
+          app = (root / "app.py").read_text(encoding="utf-8")
+          policy = (root / "hls_runtime_policy_v366.py").read_text(encoding="utf-8")
+          manifest = json.loads((root / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
+          background = (root / "edge_extension" / "background.js").read_text(encoding="utf-8")
+          writer = (root / "hls_engine" / "single_mp4.py").read_text(encoding="utf-8")
+
+          assert 'APP_VERSION = "V366"' in app
+          assert 'LiveStream Recorder V366 - evidence TTL restoration' in app
+          assert "cleanup_expired_evidence_v366(" in app
+          assert "_start_hls_source_evidence_cleanup_thread_v366()" in app
+          assert "periodic-24h" in app
+          assert "youtube_probe_retry_policy_v366(" in app
+          assert "youtube_probe_retry_after" in app
+          assert "youtube_probe_failure_video_id" in app
+          assert "def recheck_youtube_metadata(self):" in app
+          assert 'label="YouTube 정보 다시 확인"' in app
+          assert "if emit_dash_skip:" in app
+          assert "dash_source_fingerprint_v366(" in app
+          assert "from hls_runtime_policy_v366 import" in app
+          assert "EVIDENCE_TTL_SECONDS_V366 = 24 * 60 * 60" in policy
+          assert "EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366 = 24 * 60 * 60" in policy
+          assert "cleanup_expired_evidence_v366" in policy
+          assert "MAX_DECODE_OVERLAP_SECONDS = Fraction(1, 5)" in writer
+          assert "HLS_FMP4_SINGLE_FILE_MINOR_DECODE_OVERLAP_ACCEPTED" not in writer
+          assert "HLS_FMP4_SINGLE_FILE_MINOR_DECODE_OVERLAP_SUMMARY" in writer
+
+          # This is an app-only maintenance update; the inherited Edge bridge stays V365.
+          assert manifest["version"] == "0.53.0"
+          assert manifest["name"] == "LiveStream Recorder Bridge V365"
+          assert "debugger" not in manifest.get("permissions", [])
+          assert "chrome.debugger" not in background
+          assert "HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          assert "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          edge_changed = {path for path in changed if path.startswith("Live Stream Recorder/edge_extension/")}
+          edge_allowed = {
+              "Live Stream Recorder/edge_extension/background.js",
+              "Live Stream Recorder/edge_extension/manifest.json",
+          }
+          if edge_changed - edge_allowed:
+              raise SystemExit(f"Unexpected Edge Bridge changes: {sorted(edge_changed - edge_allowed)}")
+          assert edge_allowed.issubset(changed), "V363-to-V365 bridge update is incomplete"
+          assert "Live Stream Recorder/hls_engine/single_mp4.py" in changed
+          print("V366 allowlist, app/bridge identity, evidence TTL, YouTube backoff, DASH dedupe and inherited V365 writer: PASS")
+          PY
+
+      - name: Validate Python and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="Live Stream Recorder"
+          python -m py_compile \
+            "$root/app.py" \
+            "$root/hls_runtime_policy_v366.py" \
+            "$root/hls_diagnostic_compaction.py" \
+            "$root/hls_browser_context.py" \
+            "$root/hls_engine/single_mp4.py" \
+            "$root/tools/test_v366_evidence_ttl_youtube_backoff.py" \
+            "$root/tools/test_v365_fmp4_overlap_log_diet.py" \
+            "$root/tools/test_v348_shift_delete_log_diet.py" \
+            "$root/tools/test_v263_log_diet.py" \
+            "$root/tools/test_v356_page_worker_response_correlation.py" \
+            "$root/tools/test_v357_failed_ytdlp_stage_preservation.py" \
+            "$root/tools/test_v358_mse_recovery_contract.py" \
+            "$root/tools/test_v360_mse_capture_lifecycle.py" \
+            "$root/tools/test_v361_mse_capture_ui_progress.py" \
+            "$root/tools/test_v363_worker_source_url_cache.py" \
+            "$root/tools/test_v364_response_complete_refresh.py" \
+            "$root/tools/test_v365_worker_source_freshness_window.py"
+          for file in "$root"/edge_extension/*.js; do node --check "$file"; done
+          for file in "$root"/tools/*.cjs; do node --check "$file"; done
+
+      - name: Run V366 TTL, backoff and DASH deduplication tests
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: python tools/test_v366_evidence_ttl_youtube_backoff.py
+
+      - name: Run V365 and inherited log-diet regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v365_fmp4_overlap_log_diet.py
+          python tools/test_v348_shift_delete_log_diet.py
+          PYTHONPATH=. python tools/test_v263_log_diet.py
+
+      - name: Run inherited HLS, Worker, MSE and evidence regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v356_page_worker_response_correlation.py
+          python tools/test_v357_failed_ytdlp_stage_preservation.py
+          python tools/test_v358_mse_lossless_recovery.py
+          python tools/test_v358_mse_recovery_contract.py
+          python tools/test_v360_mse_capture_lifecycle.py
+          python tools/test_v361_mse_capture_ui_progress.py
+          python tools/test_v363_worker_source_url_cache.py
+          python tools/test_v364_response_complete_refresh.py
+          python tools/test_v365_worker_source_freshness_window.py
+          python tools/test_v350_direct_range_progress_contract.py
+          python tools/test_v352_detected_start_filename_mse_contract.py
+
+      - name: Run inherited Edge bridge and Worker contract regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            tools/test_v332_player_trace_frame_identity_contract.cjs \
+            tools/test_v333_player_response_header_trace_contract.cjs \
+            tools/test_v334_webrequest_completion_listener_filter_contract.cjs \
+            tools/test_v335_blob_worker_metadata_contract.cjs \
+            tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs \
+            tools/test_v337_mse_append_metadata_contract.cjs \
+            tools/test_v350_universal_observer_scope_contract.cjs \
+            tools/test_v351_proactive_worker_key_replay_contract.cjs \
+            tools/test_v353_lossless_mse_worker_capture_contract.cjs \
+            tools/test_v362_worker_source_probe_contract.cjs \
+            tools/test_v363_parent_response_source_probe_contract.cjs \
+            tools/test_v364_response_complete_refresh_contract.cjs \
+            tools/test_v365_worker_source_freshness_contract.cjs; do
+            echo "RUN $test"
+            node "$test"
+          done
+
+      - name: Build V366 source overlay ZIP and verify allowlist, CRC and SHA-256
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive_name = "LiveStream-Recorder-V366-Evidence-TTL-YouTube-Backoff-Source-Overlay.zip"
+          archive = temp / archive_name
+          allow = [
+              "app.py",
+              "edge_extension/background.js",
+              "edge_extension/manifest.json",
+              "hls_browser_context.py",
+              "hls_runtime_policy_v366.py",
+              "hls_engine/single_mp4.py",
+              "tools/test_v365_fmp4_overlap_log_diet.py",
+              "tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_BUILD_INFO.json",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_CHANGELOG_KO.txt",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_TEST_REPORT_KO.txt",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_PATCH_README_KO.txt",
+          ]
+          if len(allow) != len(set(allow)):
+              raise SystemExit("Duplicate ZIP allowlist entries")
+          for relative in allow:
+              if not (root / relative).is_file():
+                  raise SystemExit(f"Missing allowlisted source: {relative}")
+
+          info_path = root / "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_BUILD_INFO.json"
+          info = json.loads(info_path.read_text(encoding="utf-8"))
+          info["source_commit"] = os.environ["GITHUB_SHA"]
+          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["validation"] = {
+              "python_javascript_syntax": "PASS",
+              "v366_policy_tests": "PASS",
+              "v365_fmp4_overlap_log_diet": "PASS",
+              "v348_log_diet": "PASS",
+              "v263_http_diagnostic_policy": "PASS",
+              "v356_to_v365_worker_mse_and_evidence_regressions": "PASS",
+              "edge_bridge_v365_manifest_0_53_0_preserved": "PASS",
+              "source_scope_allowlist": "PASS",
+              "source_zip_allowlist_crc_sha256": "PASS",
+              "draft_release_digest": "PENDING",
+              "real_user_pc_recording": "NOT_TESTED",
+              "standalone_exe": "NOT_INCLUDED",
+          }
+          info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          report_path = root / "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_TEST_REPORT_KO.txt"
+          report = report_path.read_text(encoding="utf-8").replace(
+              "상태: PENDING_GITHUB_HOSTED_ACTIONS",
+              "상태: PASS (GitHub-hosted Actions, ubuntu-24.04)",
+          )
+          report += (
+              "\nGitHub-hosted 검증: 구문, V366 정책 테스트, V365 FMP4 overlap, "
+              "V348/V263, V356~V365 Worker/MSE/증거 회귀, ZIP CRC/SHA-256: PASS.\n"
+              "Edge Bridge V365 / Manifest 0.53.0 및 CDP debugger 비사용 정책: PASS.\n"
+              "실제 사용자 PC 녹화·Edge 재생: NOT TESTED. 독립 실행 EXE: NOT INCLUDED.\n"
+          )
+          report_path.write_text(report, encoding="utf-8")
+
+          with tempfile.TemporaryDirectory(prefix="lsr-v366-overlay-", dir=temp) as work:
+              stage = Path(work) / "Live Stream Recorder"
+              for relative in allow:
+                  destination = stage / relative
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes((root / relative).read_bytes())
+              with zipfile.ZipFile(
+                  archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+              ) as bundle:
+                  for item in sorted(stage.rglob("*")):
+                      if item.is_file():
+                          bundle.write(item, item.relative_to(stage.parent).as_posix())
+
+          expected = {"Live Stream Recorder/" + item for item in allow}
+          with zipfile.ZipFile(archive) as bundle:
+              actual = set(bundle.namelist())
+              if actual != expected:
+                  raise SystemExit(
+                      f"ZIP allowlist mismatch: extra={sorted(actual-expected)} "
+                      f"missing={sorted(expected-actual)}"
+                  )
+              bad = bundle.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive_name + ".sha256")).write_text(
+              f"{digest}  {archive_name}\n", encoding="ascii"
+          )
+          print("V366_OVERLAY_ZIP_SHA256=" + digest)
+          print("V366_OVERLAY_ZIP_BYTES=" + str(archive.stat().st_size))
+          PY
+
+      - name: Create or update GitHub Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V366-Evidence-TTL-YouTube-Backoff-Source-Overlay.zip"
+          tag="lsr-v366-evidence-ttl-youtube-backoff-20261226"
+          title="Live Stream Recorder V366 evidence TTL and YouTube retry log diet"
+          notes="$RUNNER_TEMP/v366-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V366 maintenance-only source overlay, based on the retained V365 source tree.
+
+          Restored evidence retention policy:
+          - Delete only regular files whose last-modified time is at least 24 hours old.
+          - Run once at application startup and every 24 hours while the app remains open.
+          - Protect the current session subtree and never follow symlinks or Windows reparse points.
+          - Cleanup failure never blocks recording.
+
+          YouTube probe retry policy:
+          - Access-denied / private / login-required / PO Token / HTTP 403: 10 minutes, then 30 minutes, then at most 60 minutes.
+          - Transient network failures: 30s, 60s, 120s, then at most 300s.
+          - Persist the failure kind/count/deadline across application restart.
+          - Manual context-menu recheck and explicit disk/RAM record starts bypass the cooldown.
+          - Failed metadata is never marked successful and no access-control bypass is attempted.
+
+          DASH diagnostic dedupe:
+          - One QUALITY_AUTO_INSPECTION_SKIPPED_DASH event per origin/path source fingerprint.
+          - Signed query rotation does not create duplicate diagnostics.
+          - Detection, quality decision and recording request paths remain unchanged.
+
+          App version V366; Edge Bridge remains V365 / manifest 0.53.0. CDP debugger permission remains absent.
+          The ZIP is a source overlay. It does not include a standalone EXE and has not been validated on the user's PC.
+          EOF
+
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          printf '%s\n' "$release_json"

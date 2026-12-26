@@ -1,28 +1,27 @@
 # Live Stream Recorder Cloud
 
-Live Stream Recorder **V363** source repository and GitHub-hosted validation workflow.
+**Current source:** V366  
+**Edge Bridge:** V365 / manifest 0.53.0
 
-## Source baseline
-- Source version: V363
-- Edge Bridge: V363 / manifest 0.52.98
-- Original private source branch: `work/lsr-v363-parent-response-source-probe-20261225`
-- Source HEAD: `dc0ac6d51124f3e346162567481456c3fbf50572`
-- Only the current LSR application, Edge extension, HLS engine, current helper modules, bundled urllib3 files, V332+ observer/regression tests, and V363 source reports are included.
-- No RenameLite files, unrelated repositories, private-repository history, legacy release archives, prior version report collection, or crash logs are included.
+This is the dedicated public cloud repository for the Live Stream Recorder application. The original mixed private repository remains unchanged; RenameLite application source and its commit history are not included here.
 
-## Cloud validation
+## Cloud validation and package
+
 1. Open **Actions**.
-2. Select **LSR V363 parent-frame response source probe**.
-3. Choose **Run workflow** on `main`.
+2. Select **LSR V366 evidence TTL and YouTube retry backoff**.
+3. Choose **Run workflow** on the V366 cloud-sync branch or `main` after merge.
 
-The workflow uses a standard GitHub-hosted `ubuntu-24.04` runner to run the V363 source contracts, JavaScript/Python syntax checks, inherited regression tests, and source ZIP allowlist/CRC/SHA-256 validation. It publishes the source-only candidate to a **Draft Release**.
+The workflow uses a standard GitHub-hosted `ubuntu-24.04` runner. It validates Python and JavaScript syntax, the V366 evidence-expiry and YouTube backoff policy, the V365 MP4 overlap behavior, inherited V263/V348 and V332–V365 regression contracts, and ZIP CRC/SHA-256 integrity.
 
-The generated ZIP is a source/update package, not a standalone Windows executable. V363's one-byte network feasibility probe does not establish full independent episode download or completed MP4 recording. Real browser/network and full recording behavior still require user-PC testing.
+A successful run publishes a **Draft Release** containing a V363-to-V366 source/update overlay. It is not a standalone Windows EXE. The package includes the updated application, Bridge V365 manifest/scripts, HLS browser context, MP4 writer, V366 runtime policy, and relevant test/build notes.
 
-## Storage policy
-- No local or self-hosted build is used.
-- The workflow does not upload intermediate Actions artifacts.
-- Test artifact retention is 1 day by default and never more than 3 days.
-- The scheduled janitor only deletes Actions artifacts older than 3 days; it never deletes Releases or Release assets.
+## Preserved operational constraints
 
-See [SOURCE_MIGRATION_NOTES.md](SOURCE_MIGRATION_NOTES.md) and [CI_ARTIFACT_RETENTION_POLICY.md](CI_ARTIFACT_RETENTION_POLICY.md).
+- Existing GitHub Actions workflows in the original private repository are not deleted or modified.
+- No paid runner, local Windows build, or self-hosted runner is used.
+- No CDP debugger permission is introduced.
+- No unsafe fragment skipping, 403-to-404 conversion, FFmpeg remux/re-encode, or automatic deletion of user recordings is introduced.
+- Secrets, user profiles, crash logs, local configuration, cache contents, and the original private repository history are excluded from this repository.
+- A green CI run validates source contracts and package integrity; it does not replace real Edge/browser recording tests on the user's PC.
+
+See [SOURCE_MIGRATION_NOTES.md](SOURCE_MIGRATION_NOTES.md).

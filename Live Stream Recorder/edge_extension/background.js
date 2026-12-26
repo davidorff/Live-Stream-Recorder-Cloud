@@ -2567,7 +2567,7 @@ async function v331EmitNetworkRecord(details, record, eventName, errorCode = "",
   const cleanError = String(errorCode || "").replace(/[^a-zA-Z0-9_.:-]/g,"").slice(0,64);
   const context = sourceContext && typeof sourceContext === "object"
     ? sourceContext : (requestContext.get(String(details.requestId || "")) || {});
-  const candidateUrl = eventName === "response-headers" &&
+  const candidateUrl = (eventName === "response-headers" || eventName === "response-complete") &&
     record.method === "GET" && record.resource_type === "xmlhttprequest" &&
     record.request_start_observed === true && record.document_id_match === true &&
     record.document_id_present === true &&
@@ -2799,8 +2799,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V363";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.52.98";
+const HLS_BRIDGE_VERSION = "V365";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.53.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

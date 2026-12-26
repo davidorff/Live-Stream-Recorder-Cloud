@@ -123,7 +123,7 @@ class HlsInitialHttp400ContextRetryTests(unittest.TestCase):
         self.assertIn('"safe_extra_header_names": header_names', ENGINE)
         self.assertIn('"header_values_logged": False', ENGINE)
         self.assertIn('"cookie_value_logged": False', ENGINE)
-        self.assertNotIn("headers": headers, ENGINE)
+        self.assertNotIn("\"headers\": headers", ENGINE)
 
     def test_release_keeps_bridge_identity_and_no_cdp(self):
         self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V368")

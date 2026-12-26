@@ -4,6 +4,7 @@
   window.__LSR_WEBRTC_MAIN_V90__ = true;
   const MARKER = "__LSR_WEBRTC_V90__";
   const peers = new Set();
+  let mainWorldBootReported = false;
   const activeJobs = new Map();
   const pendingStartCommands = new Map();
   const pendingChunkAcks = new Map();
@@ -79,7 +80,10 @@
   }
   function observeSignalBody(body) {
     const found = extractStreamUrl(body);
-    if (found) lastStreamUrl = found;
+    if (found && found !== lastStreamUrl) {
+      lastStreamUrl = found;
+      pageStatus("stream_url_found", "", found, "signalling_stream_identifier_found");
+    }
   }
   try {
     const originalFetch = window.fetch;
@@ -533,6 +537,7 @@
     pc.__lsrV90Attached = true;
     playerIdentityFor(pc);
     pc.__lsrV110Configuration = safeJsonClone(configuration || {}, 65536) || {};
+    pageStatus("peer_created", "", "", "rtcp_peer_connection_constructed", "", "", playerIdentityFor(pc));
     try {
       const originalSetLocal = pc.setLocalDescription.bind(pc);
       pc.setLocalDescription = function(description) {
@@ -587,6 +592,10 @@
           }
         }
         const kinds = trackKinds(pc.__lsrV90RemoteStream);
+        pageStatus(
+          "track_received", "", url || "", "remote_track_event",
+          kinds, "", playerIdentityFor(pc)
+        );
         try {
           event.track.addEventListener("ended", () => {
             setTimeout(() => {
@@ -852,6 +861,13 @@
   window.addEventListener("message", event => {
     if (event.source !== window || !event.data || event.data.marker !== MARKER || !event.data.payload) return;
     const command = event.data.payload;
+    if (command.type === "LSR_WEBRTC_BRIDGE_HELLO") {
+      if (!mainWorldBootReported) {
+        mainWorldBootReported = true;
+        pageStatus("main_script_booted", "", "", "main_world_document_start_active");
+      }
+      return;
+    }
     if (command.type === "LSR_WEBRTC_SIGNAL_REPLAY") {
       void replaySignalRequest(command);
       return;

@@ -1,7 +1,7 @@
 # V243 CI rerun trigger: Bridge V186 inherited regression expectations corrected
 # V243 SoccerFull HLS text-manifest and PNG/iTXt VOD support
 # -*- coding: utf-8 -*-
-"""LiveStream Recorder V366 - evidence TTL restoration and bounded YouTube probe retries; browser payload capture disabled.
+"""LiveStream Recorder V367 - WebRTC MAIN-world integration and diagnostic log diet; browser payload capture disabled.
 
 Realtime HLS/DASH recording to fragmented MP4 (with safe TS fallback) plus direct finite-media downloads to original containers, capability-aware HLS AAC sample-clock correction and diagnostics, persistent stream list/settings, multi-select UI,
 context menu, external-player playlist addition, date-stamped filenames, stream-URL-based de-duplication,
@@ -72,6 +72,7 @@ from hls_diagnostic_compaction import (
     compact_hls_diag_detail_v348,
     diagnostic_compaction_schema_v348,
 )
+from hls_diagnostic_policy_v367 import BrowserPlayerNetworkLogDietV367
 from hls_runtime_policy_v366 import (
     EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366,
     EVIDENCE_TTL_SECONDS_V366,
@@ -90,9 +91,13 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V366"
+APP_VERSION = "V367"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
+
+# This policy changes only diagnostic-file writes. Browser events, caches, detection
+# and recording continue to run for every request.
+_BROWSER_PLAYER_NETWORK_LOG_DIET_V367 = BrowserPlayerNetworkLogDietV367()
 
 def _ytdlp_failed_stage_preservation_reason(
     recorder_state, *, stage_exists, stage_payload_scan_ok, stage_payload_bytes
@@ -4374,6 +4379,16 @@ def hls_diag(event, stream_url="", detail="", context_url=""):
         # V348 compacts only the text written for three high-volume event families.
         # Browser events, recording work, UI refresh cadence and capture data are untouched.
         safe_detail = compact_hls_diag_detail_v348(event_text, safe_detail)
+        if event_text == "BROWSER_PLAYER_NETWORK":
+            try:
+                should_write, safe_detail = _BROWSER_PLAYER_NETWORK_LOG_DIET_V367.process(
+                    event_text, safe_detail
+                )
+                if not should_write:
+                    return
+            except Exception:
+                # Diagnostic compaction is fail-open: never alter network handling.
+                pass
         safe_detail = safe_detail[:detail_limit]
         url_context = ""
         if stream_url and (event_text in _DIAG_URL_EVENTS or event_text.endswith("_ERROR") or event_text.endswith("_FAILED")):
@@ -16386,6 +16401,39 @@ class Handler(BaseHTTPRequestHandler):
                              f"row={stream_iid(matched_key)[:8]}; document_id_available={bool(sender_document_id)}; "
                              f"player_identity_available={bool(sender_player_identity)}; "
                              "profile_body_and_sdp_not_logged=True")
+            elif status in (
+                "main_script_booted", "peer_created", "stream_url_found", "track_received"
+            ):
+                # Stage telemetry contains only identifiers' presence and safe metadata.
+                # Never persist a WebRTC URL, SDP, token, cookie, key or media bytes here.
+                page_url = str(obj.get("page_url") or "")
+                try:
+                    page_host = (urlsplit(page_url).hostname or "").lower()[:120]
+                except Exception:
+                    page_host = ""
+                if not re.fullmatch(r"[a-z0-9.-]{1,120}", page_host):
+                    page_host = "unknown"
+                try:
+                    stage_tab_id = int(obj.get("tab_id", -1))
+                except (TypeError, ValueError, OverflowError):
+                    stage_tab_id = -1
+                try:
+                    stage_frame_id = int(obj.get("frame_id", -1))
+                except (TypeError, ValueError, OverflowError):
+                    stage_frame_id = -1
+                track_kinds = str(obj.get("track_kinds") or "").lower()
+                track_kinds = ",".join(
+                    kind for kind in ("audio", "video") if kind in track_kinds.split(",")
+                ) or "unknown"
+                hls_diag(
+                    "WEBRTC_LIFECYCLE_STAGE_V367",
+                    "",
+                    f"phase={status}; page_host={page_host}; tab_id={stage_tab_id}; "
+                    f"frame_id={stage_frame_id}; player_identity_present={bool(str(obj.get('webrtc_player_identity') or obj.get('player_identity') or ''))}; "
+                    f"webrtc_identifier_present={stream_url.lower().startswith('webrtc://')}; "
+                    f"track_kinds={track_kinds}; raw_url_logged=False; sdp_logged=False; "
+                    "cookies_tokens_keys_and_media_payload_logged=False",
+                )
             elif status in ("source_tab_closed", "source_page_navigated"):
                 try:
                     source_tab_id = int(obj.get("tab_id", -1))
@@ -44913,6 +44961,14 @@ def main():
             time.sleep(0.25)
 
     start_hls_diagnostic_session()
+    hls_diag(
+        "BROWSER_PLAYER_NETWORK_PRIVACY_POLICY_V367",
+        "",
+        "full_url_logged=False; query_values_logged=False; headers_logged=False; "
+        "cookie_values_logged=False; authorization_logged=False; body_logged=False; "
+        "aes_key_bytes_logged=False; network_metadata_only=True; "
+        "network_event_processing_unchanged=True",
+    )
     prepare_hls_source_evidence_directory()
     hls_diag(
         "APP_START",
@@ -44969,6 +45025,12 @@ def main():
             hls_diag("HTTP_SERVER_FINAL_CLEANUP", "",
                      f"serve_thread_alive={bool(server_thread and server_thread.is_alive())}; "
                      "main_finally=True")
+        try:
+            network_log_diet_summary = _BROWSER_PLAYER_NETWORK_LOG_DIET_V367.flush_summary()
+            if network_log_diet_summary:
+                hls_diag("BROWSER_PLAYER_NETWORK_LOG_DIET_SUMMARY_V367", "", network_log_diet_summary)
+        except Exception:
+            pass
         remaining_non_daemon = [t.name for t in threading.enumerate()
                                 if t is not threading.current_thread() and t.is_alive() and not t.daemon]
         hls_diag("APP_EXIT", "",

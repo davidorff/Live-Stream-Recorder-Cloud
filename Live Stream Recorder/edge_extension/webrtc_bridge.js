@@ -5,6 +5,8 @@
   const MARKER = "__LSR_WEBRTC_V90__";
   const BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308";
   const POLL_CALLBACK_WATCHDOG_MS = 25000;
+  const mainWorldHelloTimers = [];
+  let mainWorldBootConfirmed = false;
   let commandPollTimer = null;
   const commandPollInFlight = new Map();
   const activePlayerStreams = new Map();
@@ -103,6 +105,11 @@
     if (event.source !== window || !event.data || event.data.marker !== MARKER || !event.data.payload) return;
     const payload = event.data.payload;
     if (!["LSR_WEBRTC_CHUNK", "LSR_WEBRTC_PAGE_STATUS", "LSR_WEBRTC_FINISHED", "LSR_WEBRTC_SIGNAL_PROFILE", "LSR_WEBRTC_SIGNAL_DIAGNOSTIC", "LSR_WEBRTC_SIGNAL_REPLAY_RESULT"].includes(payload.type)) return;
+    if (payload.type === "LSR_WEBRTC_PAGE_STATUS" && payload.status === "main_script_booted") {
+      mainWorldBootConfirmed = true;
+      for (const timer of mainWorldHelloTimers) window.clearTimeout(timer);
+      mainWorldHelloTimers.length = 0;
+    }
     if (payload.type === "LSR_WEBRTC_PAGE_STATUS" && payload.status === "track_ready") {
       const playerIdentity = String(payload.player_identity || "").trim().slice(0,160);
       if (playerIdentity.startsWith("pc-v1:")) {
@@ -138,6 +145,18 @@
       }
     } catch (_) {}
   });
+
+  // The two document_start content scripts may initialize in either order.
+  // Retry a harmless page message until MAIN world confirms its hook is live.
+  for (const delay of [0, 150, 500, 1200, 2400]) {
+    const timer = window.setTimeout(() => {
+      if (mainWorldBootConfirmed) return;
+      try {
+        window.postMessage({marker:MARKER, payload:{type:"LSR_WEBRTC_BRIDGE_HELLO"}}, "*");
+      } catch (_) {}
+    }, delay);
+    mainWorldHelloTimers.push(timer);
+  }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || !["LSR_WEBRTC_CAPTURE_CONTROL", "LSR_WEBRTC_SIGNAL_REPLAY"].includes(message.type)) return false;

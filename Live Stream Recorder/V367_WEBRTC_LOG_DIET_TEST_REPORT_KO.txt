@@ -1,0 +1,16 @@
+Live Stream Recorder V367 클라우드 검증 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+예정 검사:
+- Python compile 및 JavaScript syntax
+- V367 WebRTC MAIN-world/handshake/log-diet 계약 테스트
+- V366 TTL/YouTube backoff, V365/348/263 로그 정책 회귀
+- V356~V365 HLS/Worker/MSE/증거 보존 회귀
+- V332~V365 Edge bridge/Worker contract regression
+- Source overlay allowlist, ZIP CRC, SHA-256, Draft Release asset digest
+
+실기기 Edge/WebRTC 실시간 녹화: NOT TESTED
+실제 HLS/Worker/MSE 녹화: NOT TESTED (cloud regression contracts only)
+CDP debugger: NOT USED
+MSE raw payload capture: DISABLED

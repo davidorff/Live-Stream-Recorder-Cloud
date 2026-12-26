@@ -1,0 +1,23 @@
+{
+  "app_version": "V367",
+  "edge_bridge_version": "0.54.0",
+  "source_branch": "work/lsr-v367-webrtc-mainworld-log-diet-20261226",
+  "source_commit": "PENDING_GITHUB_HOSTED_ACTIONS",
+  "changes": [
+    "Register existing webrtc_page_main.js in MAIN world at document_start for all Goststream frames.",
+    "Add a bounded HELLO/ACK handshake and safe WebRTC lifecycle-stage diagnostics.",
+    "Suppress successful image/font/stylesheet/ping response diagnostic lines only.",
+    "Compact repeated network privacy flags and emit aggregate suppression counts."
+  ],
+  "preservation": {
+    "network_event_processing": "unchanged",
+    "hls_worker_cache_and_detection": "unchanged",
+    "hls_dash_youtube_recording": "unchanged",
+    "webrtc_offscreen_recording_path": "unchanged",
+    "mse_raw_payload_capture": "disabled",
+    "cdp_debugger": "not_used",
+    "user_data_cleanup": "not_added"
+  },
+  "validation": "PENDING_GITHUB_HOSTED_ACTIONS",
+  "real_user_pc_webrtc_recording": "NOT_TESTED"
+}

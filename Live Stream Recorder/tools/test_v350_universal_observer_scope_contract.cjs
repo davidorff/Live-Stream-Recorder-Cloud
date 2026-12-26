@@ -28,8 +28,13 @@ assert.ok(!background.includes("chrome.debugger"));
 assert.ok(!background.includes("tvwiki25.site"));
 assert.ok(!background.includes("tvwiki26.site"));
 assert.ok(!background.includes("top-frame-not-tvwiki"));
-assert.ok(manifest.content_scripts.every(x=>x.world!=="MAIN"),
-  "MAIN-world observers must be dynamically injected only into selected media frames");
+const mainWorldHooks = manifest.content_scripts.filter(x => x.world === "MAIN");
+assert.equal(mainWorldHooks.length, 1, "only the narxly-scoped WebRTC hook may run statically in MAIN world");
+const webrtcMain = mainWorldHooks[0];
+assert.deepEqual(webrtcMain.js, ["webrtc_page_main.js"], "only the WebRTC peer hook may be registered in MAIN world");
+assert.deepEqual(webrtcMain.matches, ["https://*.goststream.com/*", "http://*.goststream.com/*"], "MAIN hook is restricted to Goststream hosts");
+assert.equal(webrtcMain.run_at, "document_start", "WebRTC hook must observe RTCPeerConnection construction before page initialization");
+assert.equal(webrtcMain.all_frames, true, "WebRTC hook covers the player iframe");
 assert.ok(manifest.content_scripts.some(x=>
   x.world==="ISOLATED"&&x.all_frames===true&&x.js.includes("player_network_trace_bridge.js")
 ),"only the lightweight all-frame media-element scanner stays static");

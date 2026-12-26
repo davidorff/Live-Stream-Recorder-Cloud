@@ -15,8 +15,13 @@ const manifest = JSON.parse(fs.readFileSync(path.join(extension, "manifest.json"
 assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0","0.54.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");
 assert.ok(manifest.permissions.includes("webRequest"), "existing webRequest permission must remain");
 assert.equal(manifest.permissions.length, new Set(manifest.permissions).size, "permissions must not duplicate");
-assert.ok(!manifest.content_scripts.some(row => row.world === "MAIN"),
-  "MAIN-world observers must be injected only after exact media-frame registration");
+const mainWorldHooks = manifest.content_scripts.filter(row => row.world === "MAIN");
+assert.equal(mainWorldHooks.length, 1, "only the narrowly-scoped WebRTC hook may run statically in MAIN world");
+const webrtcMain = mainWorldHooks[0];
+assert.deepEqual(webrtcMain.js, ["webrtc_page_main.js"], "only the WebRTC peer hook may be registered in MAIN world");
+assert.deepEqual(webrtcMain.matches, ["https://*.goststream.com/*", "http://*.goststream.com/*"], "MAIN hook is restricted to Goststream hosts");
+assert.equal(webrtcMain.run_at, "document_start", "WebRTC hook must observe RTCPeerConnection construction before page initialization");
+assert.equal(webrtcMain.all_frames, true, "WebRTC hook covers the player iframe");
 assert.ok(manifest.content_scripts.some(row => row.world === "ISOLATED" && row.js.includes("player_network_trace_bridge.js")),
   "the light media scanner must remain statically available");
 assert.ok(background.includes('"worker_url_diagnostics_main.js"') &&

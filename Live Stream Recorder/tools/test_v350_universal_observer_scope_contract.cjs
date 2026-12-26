@@ -62,10 +62,15 @@ assert.ok(app.includes("owner_tab == tab_id and owner_frame == frame_id"));
 assert.ok(app.includes("owner_document == document_id"));
 assert.ok((background.match(/if \(!v350ShouldObserveNetwork\(details\)\) return;/g)||[]).length>=3,
   "webRequest observers must be gated to a registered selected/recording frame");
-assert.ok(background.includes("const recordingFrame = v350IsRecordingFrame(details);"));
+assert.ok(background.includes("const scopeFrame = v350FindScopeFrame(details);"));
+assert.ok(background.includes("const recordingFrame = !!(scopeFrame && scopeFrame.recording_active === true);"));
+assert.ok(background.includes("const browserContextAllowed = !!scopeFrame"));
+assert.ok(background.includes("origin: browserContextAllowed ? safeHeader(headers, 'origin') : ''"));
+assert.ok(background.includes("request_headers: browserContextAllowed ? safeMediaRequestHeaders"));
 assert.ok(background.includes("const rawRequestCookie = recordingFrame && knownMediaPath"));
 assert.ok(background.includes("if (recordingFrame && knownMediaPath && !rawRequestCookie"));
-assert.ok(background.includes("request_headers: recordingFrame ? safeMediaRequestHeaders"));
+assert.ok(background.includes("cookie_lookup_attempted: recordingFrame && (knownMediaPath || !!rawRequestCookie)"));
+assert.ok(background.includes("callback({...ready,cookie:"",cookie_host:"",cookie_source:"none"});"));
 assert.ok(background.includes("if (!v350IsRecordingFrame({tabId:ready.tab_id"));
 assert.ok(background.includes('type:"LSR_MEDIA_OBSERVER_RECORDING_STATE_V350"'));
 assert.ok(background.includes("const oldTabNotSelected=tabId!==V350_ACTIVE_TAB_ID&&!v350IntentActive(tabId)"));

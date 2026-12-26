@@ -52,19 +52,30 @@ const vm = require("node:vm");
   assert.ok(background.includes("LSR_MSE_APPEND_METADATA_V337"), "background must authenticate V337 metadata");
   assert.ok(background.includes("/hls_mse_append_metadata_v337"), "background must use the V337 endpoint");
   assert.ok(app.includes("/hls_mse_append_metadata_v337"), "backend must accept the V337 endpoint");
-  assert.ok(app.includes("HLS_SOURCE_EVIDENCE_CLEANUP_DISABLED"), "evidence cleanup must be explicitly disabled");
+  assert.ok(app.includes("cleanup_expired_evidence_v366"), "V366 evidence TTL policy must be integrated");
+  assert.ok(app.includes("def _run_hls_source_evidence_cleanup_v366(trigger):"),
+    "V366 must provide a dedicated safe cleanup entry point");
+  assert.ok(app.includes('_run_hls_source_evidence_cleanup_v366("periodic-24h")'),
+    "V366 must recheck evidence on a 24-hour interval");
+  assert.ok(app.includes("active_session_protected=True"),
+    "the active evidence session must remain protected");
+  assert.ok(app.includes("symlinks_and_reparse_points_followed=False"),
+    "evidence cleanup must not follow symlinks or reparse points");
+  assert.ok(app.includes("cleanup_scope=hls_source_evidence_only"),
+    "cleanup scope must remain limited to HLS evidence");
 
   const cleanupStart = app.indexOf("def prepare_hls_source_evidence_directory():");
-  const cleanupEnd = app.indexOf("\n\n_GUI_HEARTBEAT_LOCK", cleanupStart);
+  const cleanupEnd = app.indexOf("\n\ndef ", cleanupStart + 10);
   assert.ok(cleanupStart >= 0 && cleanupEnd > cleanupStart, "evidence directory preparation function must exist");
   const cleanup = app.slice(cleanupStart, cleanupEnd);
-  assert.ok(!/\.unlink\s*\(/.test(cleanup), "evidence preparation must never unlink prior evidence");
-  assert.ok(!/\.rmdir\s*\(/.test(cleanup), "evidence preparation must never remove old directories");
-  assert.ok(!/\bos\.remove\s*\(/.test(cleanup), "evidence preparation must never remove files");
-  assert.ok(!/ttl_seconds|expired_previous_evidence_cleanup=True/.test(cleanup),
-    "24-hour TTL deletion logic must be gone");
-  assert.ok(cleanup.includes("prior_evidence_deleted=False"),
-    "new session creation must explicitly preserve all prior evidence");
+  assert.ok(cleanup.includes('_run_hls_source_evidence_cleanup_v366("app-start")'),
+    "startup must perform the bounded V366 TTL cleanup");
+  assert.ok(cleanup.includes("HLS_SOURCE_EVIDENCE_SESSION_DIR = session_dir"),
+    "a new evidence session must be assigned after startup cleanup");
+  assert.ok(cleanup.includes("recursive_root_delete=False"),
+    "startup must never recursively delete the evidence root");
+  assert.ok(cleanup.includes("recording_start_blocked=False"),
+    "cleanup failure must not block recording");
 
   // Runtime contract: appendBuffer receives the exact original BufferSource object.
   const emitted = [];

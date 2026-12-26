@@ -177,8 +177,8 @@ class V356PageWorkerResponseCorrelationTests(unittest.TestCase):
         self.assertIn("workerSourceEvidenceV355", worker)
         self.assertIn("sanitize_worker_source_v355", app)
         self.assertIn("HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362", app)
-        self.assertIn('"0.54.0"', manifest)
-        self.assertIn('"LiveStream Recorder Bridge V367"', manifest)
+        self.assertIn('"0.55.0"', manifest)
+        self.assertIn('"LiveStream Recorder Bridge V368"', manifest)
         self.assertNotIn("chrome.debugger", app)
         self.assertNotIn('"debugger"', manifest)
 

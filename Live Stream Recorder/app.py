@@ -12209,16 +12209,40 @@ def _latest_hls_request_context_variant(stream: dict, current_url: str, since: f
 
 
 def _wait_for_hls_request_context_refresh(rec: dict, current_url: str, wait_seconds: float = 1.25) -> dict | None:
-    """Briefly allow Edge's latest request metadata to reach the desktop after a zero-byte 404."""
+    """Wait briefly for newer same-player HLS context from either recorder or detected-row state."""
     deadline = time.monotonic() + max(0.0, min(2.5, float(wait_seconds)))
     baseline = float(rec.get("source_context_snapshot_at", 0) or 0)
+    wanted_identity = stream_identity(current_url)
     while True:
         with SHARED.lock:
             active_stream = rec.get("stream") if isinstance(rec.get("stream"), dict) else {}
-            snapshot = dict(active_stream)
-            snapshot["source_variants"] = [dict(v) for v in active_stream.get("source_variants", [])
-                                            if isinstance(v, dict)]
-        candidate = _latest_hls_request_context_variant(snapshot, current_url, baseline)
+            snapshots = [dict(active_stream)]
+            active_variants = [
+                dict(v) for v in active_stream.get("source_variants", [])
+                if isinstance(v, dict)
+            ]
+            # Browser detections update SHARED.urls before every active recorder
+            # necessarily receives the new row snapshot. Merge only source variants
+            # whose logical manifest and exact browser page/frame/document owner
+            # match this recording; never borrow a parallel player’s credentials.
+            for row_key, row in SHARED.urls.items():
+                if not isinstance(row, dict):
+                    continue
+                row_url = str(row.get("url") or row_key or "")
+                if not wanted_identity or stream_identity(row_url) != wanted_identity:
+                    continue
+                if not same_hls_player_source_page_context(active_stream, row):
+                    continue
+                row_snapshot = dict(active_stream)
+                row_variants = _source_variants(row, row_url)
+                row_snapshot["source_variants"] = active_variants + row_variants
+                snapshots.append(row_snapshot)
+            snapshots[0]["source_variants"] = active_variants
+        candidate = None
+        for snapshot in snapshots:
+            candidate = _latest_hls_request_context_variant(snapshot, current_url, baseline)
+            if candidate:
+                break
         if candidate:
             return candidate
         if time.monotonic() >= deadline or rec.get("stop_event") is None or rec["stop_event"].is_set() or SHARED.closing:

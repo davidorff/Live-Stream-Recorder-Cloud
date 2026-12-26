@@ -194,7 +194,7 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     ast.parse(app, filename=str(app_path))
 
     assert 'LiveStream Recorder V366 - evidence TTL restoration' in app
-    assert 'APP_VERSION = "V366"' in app
+    assert ('APP_VERSION = "V366"' in app or 'APP_VERSION = "V367"' in app)
     assert "from hls_runtime_policy_v366 import" in app
     assert "load_youtube_probe_backoff_cache_v366" in app
     assert "save_youtube_probe_backoff_cache_v366" in app

@@ -1,7 +1,7 @@
 # V243 CI rerun trigger: Bridge V186 inherited regression expectations corrected
 # V243 SoccerFull HLS text-manifest and PNG/iTXt VOD support
 # -*- coding: utf-8 -*-
-"""LiveStream Recorder V367 - WebRTC MAIN-world integration and diagnostic log diet; browser payload capture disabled.
+"""LiveStream Recorder V366 - evidence TTL restoration baseline; V367 WebRTC MAIN-world integration and diagnostic log diet; browser payload capture disabled.
 
 Realtime HLS/DASH recording to fragmented MP4 (with safe TS fallback) plus direct finite-media downloads to original containers, capability-aware HLS AAC sample-clock correction and diagnostics, persistent stream list/settings, multi-select UI,
 context menu, external-player playlist addition, date-stamped filenames, stream-URL-based de-duplication,

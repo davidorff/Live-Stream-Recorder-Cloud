@@ -57,6 +57,7 @@ jobs:
               "Live Stream Recorder/edge_extension/webrtc_page_main.js",
               "Live Stream Recorder/hls_diagnostic_policy_v367.py",
               "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
               "Live Stream Recorder/V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
               "Live Stream Recorder/V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
               "Live Stream Recorder/V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt",

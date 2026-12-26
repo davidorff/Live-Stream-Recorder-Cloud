@@ -5,7 +5,11 @@ import json
 import os
 import tempfile
 import time
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from hls_runtime_policy_v366 import (
     EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366,
@@ -17,7 +21,6 @@ from hls_runtime_policy_v366 import (
     save_youtube_probe_backoff_cache_v366,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_access_denied_retry_schedule():

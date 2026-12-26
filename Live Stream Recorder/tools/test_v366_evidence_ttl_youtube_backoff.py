@@ -255,8 +255,8 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     assert "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in app
     manifest = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
     background = (ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-    assert manifest["version"] == "0.54.0"
-    assert manifest["name"] == "LiveStream Recorder Bridge V367"
+    assert manifest["version"] == "0.55.0"
+    assert manifest["name"] == "LiveStream Recorder Bridge V368"
     assert "debugger" not in manifest.get("permissions", [])
     assert "chrome.debugger" not in background
 

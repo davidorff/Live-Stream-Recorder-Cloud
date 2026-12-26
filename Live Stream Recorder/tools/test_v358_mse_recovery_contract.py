@@ -47,11 +47,30 @@ class V358MseRecoveryContractTests(unittest.TestCase):
         self.assertIn("evidence_root=None", HELPER)
         self.assertIn("evidence_root=Path(evidence_root)", APP)
     def test_mse_upload_route_remains_disabled_under_v362(self):
-        self.assertIn('if route == "/hls_mse_append_payload_v342":', APP)
+        marker = 'if route == "/hls_mse_append_payload_v342":'
+        self.assertIn(marker, APP)
         self.assertIn("HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362", APP)
         self.assertIn("request_rejected=True; payload_read=False; payload_saved=False", APP)
         self.assertIn('self._json_reply(410, {"ok": False, "error": "MSE payload capture disabled in V362"})', APP)
-        self.assertNotIn("_v342_mse_transfer_chunk(", APP)
+
+        positions = []
+        cursor = 0
+        while True:
+            cursor = APP.find(marker, cursor)
+            if cursor < 0:
+                break
+            positions.append(cursor)
+            cursor += len(marker)
+        self.assertGreaterEqual(len(positions), 2)
+        for start in positions:
+            end = APP.find("\\n            return", start)
+            self.assertGreater(end, start)
+            route_block = APP[start:end]
+            self.assertIn("payload_read=False", route_block)
+            self.assertIn("payload_saved=False", route_block)
+            self.assertIn("self._json_reply(410", route_block)
+            self.assertNotIn("self._read_local_json", route_block)
+            self.assertNotIn("_v342_mse_transfer_chunk(", route_block)
     def test_late_append_status_does_not_downgrade_complete_payload(self):
         self.assertIn(
             'metadata["payload_complete"] = metadata.get("payload_complete") is True or metadata.get("complete") is True',

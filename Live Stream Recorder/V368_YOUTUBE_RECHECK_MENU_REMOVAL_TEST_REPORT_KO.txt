@@ -1,0 +1,15 @@
+Live Stream Recorder V368 클라우드 검증 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+예정 검사:
+- Python 구문 검사
+- V368 메뉴 제거 및 자동 YouTube 조회/백오프 보존 계약 테스트
+- V366 YouTube 백오프/증거 TTL 회귀
+- V367 WebRTC MAIN-world/로그 절감 회귀
+- V356~V365 HLS/Worker/MSE/증거 보존 회귀
+- V332~V365 Edge bridge/Worker 회귀
+- 변경 파일 범위, 소스 오버레이 ZIP allowlist, CRC, SHA-256 및 Draft Release digest
+
+실제 Windows GUI/YouTube 동작: NOT TESTED
+사용자 데이터/설정/녹화 파일 삭제: 변경 없음

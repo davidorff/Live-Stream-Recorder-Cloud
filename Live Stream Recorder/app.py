@@ -44990,6 +44990,8 @@ def _run_lsr_packaging_smoke_test_v366():
     native_host_installer = APP_DIR / "Install_RAM_NativeHost.ps1"
     checks = {
         "frozen_executable": bool(getattr(sys, "frozen", False)),
+        "embedded_python_312": sys.version_info[:2] == (3, 12),
+        "embedded_python_x64": ctypes.sizeof(ctypes.c_void_p) == 8,
         "resource_directory": Path(getattr(sys, "_MEIPASS", "")).is_dir(),
         "app_directory": APP_DIR.is_dir(),
         "ca_bundle": UPDATE_CA_BUNDLE.is_file(),

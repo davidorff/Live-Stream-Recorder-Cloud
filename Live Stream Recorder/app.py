@@ -45021,8 +45021,6 @@ def _run_lsr_packaging_smoke_test_v366():
 
 
 if __name__ == "__main__":
-    try:
-        main()if __name__ == "__main__":
     if "--lsr-packaging-smoke-test" in sys.argv:
         raise SystemExit(_run_lsr_packaging_smoke_test_v366())
     try:

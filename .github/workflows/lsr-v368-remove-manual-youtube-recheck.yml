@@ -1,0 +1,367 @@
+name: LSR V368 remove manual YouTube recheck menu
+
+on:
+  push:
+    branches:
+      - work/lsr-v368-remove-manual-youtube-recheck-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v368-remove-manual-youtube-recheck
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout V368 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify source scope and protected feature baseline
+        shell: bash
+        env:
+          BASE_SHA: 6dd98a945aac7c65ed745a1219ca640d74abb2ef
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          base = "6dd98a945aac7c65ed745a1219ca640d74abb2ef"
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", base, "HEAD"], text=True
+          ).splitlines())
+          allowed = {
+              ".github/workflows/lsr-v368-remove-manual-youtube-recheck.yml",
+              "Live Stream Recorder/app.py",
+              "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v368_remove_manual_youtube_recheck.py",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_CHANGELOG_KO.txt",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_PATCH_README_KO.txt",
+          }
+          if changed != allowed:
+              raise SystemExit(
+                  f"Changed-path scope mismatch: missing={sorted(allowed-changed)} "
+                  f"extra={sorted(changed-allowed)}"
+              )
+
+          root = Path("Live Stream Recorder")
+          app = (root / "app.py").read_text(encoding="utf-8")
+          policy = (root / "hls_diagnostic_policy_v367.py").read_text(encoding="utf-8")
+          manifest = json.loads((root / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
+          bridge = (root / "edge_extension" / "webrtc_bridge.js").read_text(encoding="utf-8")
+          main = (root / "edge_extension" / "webrtc_page_main.js").read_text(encoding="utf-8")
+          background = (root / "edge_extension" / "background.js").read_text(encoding="utf-8")
+
+          assert 'APP_VERSION = "V368"' in app
+          assert manifest["name"] == "LiveStream Recorder Bridge V367"
+          assert manifest["version"] == "0.54.0"
+          assert "debugger" not in manifest.get("permissions", [])
+          assert "chrome.debugger" not in background
+          assert 'const HLS_BRIDGE_VERSION = "V367";' in background
+          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";' in background
+          main_entries = [x for x in manifest["content_scripts"] if "webrtc_page_main.js" in x.get("js", [])]
+          bridge_entries = [x for x in manifest["content_scripts"] if "webrtc_bridge.js" in x.get("js", [])]
+          assert len(main_entries) == len(bridge_entries) == 1
+          assert main_entries[0].get("world") == "MAIN"
+          assert main_entries[0].get("run_at") == "document_start"
+          assert main_entries[0].get("all_frames") is True
+          assert bridge_entries[0].get("world") == "ISOLATED"
+          assert "HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          assert "HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362" in app
+          for stage in ("main_script_booted", "peer_created", "stream_url_found", "track_received"):
+              assert stage in main
+          assert "mainWorldBootConfirmed" in bridge
+          assert "_BROWSER_PLAYER_NETWORK_LOG_DIET_V367.process(" in app
+          assert "_STATIC_TYPES" in policy
+          assert "actual_network_events_processed=True" in policy
+          assert "def recheck_youtube_metadata(self):" not in app
+          assert 'label="YouTube 정보 다시 확인"' not in app
+          assert '"youtube_recheck"' not in app
+          assert "youtube_retry_targets" not in app
+          assert "YOUTUBE_INFO_MANUAL_RECHECK_REQUESTED_V366" not in app
+          assert "def _queue_youtube_probe(" in app
+          assert "youtube_probe_retry_policy_v366(" in app
+          assert "if retry_after > now and not explicit_user_request:" in app
+          print("V368 menu removal and automatic YouTube backoff preservation: PASS")
+          PY
+
+      - name: Validate Python and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="Live Stream Recorder"
+          python -m py_compile \
+            "$root/app.py" \
+            "$root/hls_diagnostic_policy_v367.py" \
+            "$root/hls_runtime_policy_v366.py" \
+            "$root/hls_diagnostic_compaction.py" \
+            "$root/hls_browser_context.py" \
+            "$root/hls_engine/single_mp4.py" \
+            "$root/tools/test_v367_webrtc_and_log_diet_contract.py" \
+            "$root/tools/test_v368_remove_manual_youtube_recheck.py" \
+            "$root/tools/test_v356_page_worker_response_correlation.py" \
+            "$root/tools/test_v357_failed_ytdlp_stage_preservation.py" \
+            "$root/tools/test_v358_mse_recovery_contract.py" \
+            "$root/tools/test_v352_detected_start_filename_mse_contract.py" \
+            "$root/tools/test_v366_evidence_ttl_youtube_backoff.py" \
+            "$root/tools/test_v365_fmp4_overlap_log_diet.py" \
+            "$root/tools/test_v263_log_diet.py"
+          for file in "$root"/edge_extension/*.js; do node --check "$file"; done
+          for file in "$root"/tools/*.cjs; do node --check "$file"; done
+
+      - name: Run V368 menu removal and automatic YouTube preservation contracts
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v368_remove_manual_youtube_recheck.py
+          python tools/test_v367_webrtc_and_log_diet_contract.py
+
+      - name: Run V366/V365 and inherited log-diet regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v366_evidence_ttl_youtube_backoff.py
+          python tools/test_v365_fmp4_overlap_log_diet.py
+          python tools/test_v348_shift_delete_log_diet.py
+          PYTHONPATH=. python tools/test_v263_log_diet.py
+
+      - name: Run inherited HLS, Worker, MSE and evidence regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v356_page_worker_response_correlation.py
+          python tools/test_v357_failed_ytdlp_stage_preservation.py
+          python tools/test_v358_mse_lossless_recovery.py
+          python tools/test_v358_mse_recovery_contract.py
+          python tools/test_v360_mse_capture_lifecycle.py
+          python tools/test_v361_mse_capture_ui_progress.py
+          python tools/test_v363_worker_source_url_cache.py
+          python tools/test_v364_response_complete_refresh.py
+          python tools/test_v365_worker_source_freshness_window.py
+          python tools/test_v350_direct_range_progress_contract.py
+          python tools/test_v352_detected_start_filename_mse_contract.py
+
+      - name: Run inherited Edge bridge and Worker contract regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            tools/test_v332_player_trace_frame_identity_contract.cjs \
+            tools/test_v333_player_response_header_trace_contract.cjs \
+            tools/test_v334_webrequest_completion_listener_filter_contract.cjs \
+            tools/test_v335_blob_worker_metadata_contract.cjs \
+            tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs \
+            tools/test_v337_mse_append_metadata_contract.cjs \
+            tools/test_v350_universal_observer_scope_contract.cjs \
+            tools/test_v351_proactive_worker_key_replay_contract.cjs \
+            tools/test_v353_lossless_mse_worker_capture_contract.cjs \
+            tools/test_v362_worker_source_probe_contract.cjs \
+            tools/test_v363_parent_response_source_probe_contract.cjs \
+            tools/test_v364_response_complete_refresh_contract.cjs \
+            tools/test_v365_worker_source_freshness_contract.cjs; do
+            echo "RUN $test"
+            node "$test"
+          done
+
+      - name: Build V368 cumulative source overlay ZIP and verify allowlist, CRC and SHA-256
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive_name = "LiveStream-Recorder-V368-Remove-Manual-YouTube-Recheck-Source-Overlay.zip"
+          archive = temp / archive_name
+          allow = [
+              "app.py",
+              "edge_extension/manifest.json",
+              "edge_extension/background.js",
+              "edge_extension/webrtc_bridge.js",
+              "edge_extension/webrtc_page_main.js",
+              "tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "tools/test_v333_player_response_header_trace_contract.cjs",
+              "tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "tools/test_v335_blob_worker_metadata_contract.cjs",
+              "tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs",
+              "tools/test_v337_mse_append_metadata_contract.cjs",
+              "tools/test_v350_universal_observer_scope_contract.cjs",
+              "tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "tools/test_v363_parent_response_source_probe_contract.cjs",
+              "tools/test_v362_worker_source_probe_contract.cjs",
+              "tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "tools/test_v364_response_complete_refresh_contract.cjs",
+              "tools/test_v365_worker_source_freshness_contract.cjs",
+              "hls_diagnostic_policy_v367.py",
+              "tools/test_v367_webrtc_and_log_diet_contract.py",
+              "tools/test_v368_remove_manual_youtube_recheck.py",
+              "tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "tools/test_v352_detected_start_filename_mse_contract.py",
+              "tools/test_v358_mse_recovery_contract.py",
+              "tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "tools/test_v356_page_worker_response_correlation.py",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_CHANGELOG_KO.txt",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_PATCH_README_KO.txt",
+          ]
+          for relative in allow:
+              if not (root / relative).is_file():
+                  raise SystemExit(f"Missing source overlay file: {relative}")
+
+          info_path = root / "V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json"
+          info = json.loads(info_path.read_text(encoding="utf-8"))
+          info["source_commit"] = os.environ["GITHUB_SHA"]
+          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["validation"] = {
+              "python_syntax": "PASS",
+              "v368_menu_removal_and_auto_youtube_backoff_contracts": "PASS",
+              "v367_webrtc_and_log_diet_contracts": "PASS",
+              "v366_youtube_backoff_and_evidence_ttl": "PASS",
+              "v356_to_v365_hls_worker_mse_and_evidence": "PASS",
+              "v332_to_v365_edge_bridge_worker_contracts": "PASS",
+              "source_scope_allowlist": "PASS",
+              "source_zip_allowlist_crc_sha256": "PASS",
+              "draft_release_digest": "PENDING",
+              "real_user_pc_runtime": "NOT_TESTED"
+          }
+          info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          report_path = root / "V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt"
+          report = report_path.read_text(encoding="utf-8")
+          report = report.replace("상태: PENDING_GITHUB_HOSTED_ACTIONS", "상태: PASS (GitHub-hosted Actions, ubuntu-24.04)")
+          report += (
+              "\nGitHub-hosted 검증: V368 메뉴 제거/자동 YouTube 보존 계약, V367 WebRTC/로그 절감, "
+              "V366 백오프/증거 TTL, V356~V365 HLS/Worker/MSE/증거 회귀, V332~V365 Edge 회귀, "
+              "Python 구문, ZIP CRC/SHA-256: PASS.\n"
+              "실제 Windows GUI 및 YouTube 재생·녹화: NOT TESTED.\n"
+              "수동 재조회 메뉴/콜백 제거; 자동 메타데이터 조회와 백오프 유지.\n"
+          )
+          report_path.write_text(report, encoding="utf-8")
+
+          with tempfile.TemporaryDirectory(prefix="lsr-v368-overlay-", dir=temp) as work:
+              stage = Path(work) / "Live Stream Recorder"
+              for relative in allow:
+                  destination = stage / relative
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes((root / relative).read_bytes())
+              with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+                  for item in sorted(stage.rglob("*")):
+                      if item.is_file():
+                          bundle.write(item, item.relative_to(stage.parent).as_posix())
+
+          expected = {"Live Stream Recorder/" + item for item in allow}
+          with zipfile.ZipFile(archive) as bundle:
+              actual = set(bundle.namelist())
+              if actual != expected:
+                  raise SystemExit(f"ZIP allowlist mismatch: extra={sorted(actual-expected)} missing={sorted(expected-actual)}")
+              bad = bundle.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive_name + ".sha256")).write_text(f"{digest}  {archive_name}\n", encoding="ascii")
+          print("V368_OVERLAY_ZIP_SHA256=" + digest)
+          print("V368_OVERLAY_ZIP_BYTES=" + str(archive.stat().st_size))
+          PY
+
+      - name: Create or update GitHub Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V368-Remove-Manual-YouTube-Recheck-Source-Overlay.zip"
+          tag="lsr-v368-remove-manual-youtube-recheck-20261226"
+          title="Live Stream Recorder V368 remove manual YouTube recheck menu"
+          notes="$RUNNER_TEMP/v368-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V368 cumulative source overlay, based on the V367 source state.
+
+          UI cleanup:
+          - Remove the unused "YouTube information recheck" right-click menu entry.
+          - Remove only the callback and menu eligibility calculation dedicated to that manual command.
+
+          Preserved behavior:
+          - Automatic YouTube metadata probes remain enabled.
+          - Failure-category retry scheduling, persisted backoff cache, and cooldown checks remain unchanged.
+          - Metadata probes associated with a recording request continue to work.
+          - V367 WebRTC MAIN-world bridge and diagnostic log-diet behavior are included unchanged.
+          - Existing HLS/Worker/MSE and recording/recovery paths are retained.
+
+          The removed manual command previously wrote a diagnostic event only when clicked; removing it cannot increase general log volume.
+          Windows GUI and real YouTube playback/recording have not been tested by cloud CI.
+          EOF
+
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          printf '%s\n' "$release_json"

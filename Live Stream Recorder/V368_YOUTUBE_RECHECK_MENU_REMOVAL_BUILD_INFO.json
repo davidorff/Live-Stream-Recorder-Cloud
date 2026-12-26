@@ -1,0 +1,24 @@
+{
+  "app_version": "V368",
+  "base_app_version": "V367",
+  "edge_bridge_version": "V367",
+  "edge_bridge_manifest_version": "0.54.0",
+  "source_branch": "work/lsr-v368-remove-manual-youtube-recheck-20261226",
+  "source_commit": "PENDING_GITHUB_HOSTED_ACTIONS",
+  "changes": [
+    "Remove the unused YouTube information recheck item from the right-click menu.",
+    "Remove the menu-only recheck callback and its YouTube eligibility calculation.",
+    "Retain automatic YouTube metadata probes, retry scheduling, persisted backoff state, and recording-triggered metadata refresh."
+  ],
+  "preservation": {
+    "automatic_youtube_metadata_probe": "unchanged",
+    "youtube_failure_retry_backoff": "unchanged",
+    "youtube_backoff_persistence": "unchanged",
+    "webrtc_main_world_bridge": "unchanged",
+    "diagnostic_log_diet": "unchanged",
+    "hls_worker_mse_recording": "unchanged",
+    "user_data_cleanup": "not_added"
+  },
+  "validation": "PENDING_GITHUB_HOSTED_ACTIONS",
+  "real_user_pc_runtime": "NOT_TESTED"
+}

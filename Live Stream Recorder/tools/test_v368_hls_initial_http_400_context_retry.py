@@ -66,7 +66,6 @@ class HlsInitialHttp400ContextRetryTests(unittest.TestCase):
 
     def test_disk_start_retries_only_one_initial_http_400_with_new_context(self):
         start = APP.index("def _record_disk_hls_engine_chain(")
-        end = APP.index("def ", start + 8)
         # This function is long and nested; use the next top-level method boundary.
         end = APP.find("\n    def ", start + 8)
         block = APP[start:end if end >= 0 else len(APP)]
@@ -96,6 +95,10 @@ class HlsInitialHttp400ContextRetryTests(unittest.TestCase):
         wait_block = APP[wait_start:wait_end]
         self.assertIn("min(2.5, float(wait_seconds))", wait_block)
         self.assertIn("time.sleep(0.10)", wait_block)
+        self.assertIn("wanted_identity = stream_identity(current_url)", wait_block)
+        self.assertIn("for row_key, row in SHARED.urls.items():", wait_block)
+        self.assertIn("same_hls_player_source_page_context(active_stream, row)", wait_block)
+        self.assertIn("_source_variants(row, row_url)", wait_block)
 
     def test_selected_frame_nonsecret_headers_are_available_before_recording_poll(self):
         self.assertIn("const scopeFrame = v350FindScopeFrame(details);", BACKGROUND)

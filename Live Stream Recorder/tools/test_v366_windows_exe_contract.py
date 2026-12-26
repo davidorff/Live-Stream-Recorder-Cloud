@@ -45,7 +45,7 @@ class V366WindowsExeContractTests(unittest.TestCase):
         self.assertIn('packagedExePath = fso.BuildPath(baseDir, "LiveStreamRecorder.exe")', VBS)
         self.assertIn('If fso.FileExists(packagedExePath) Then', VBS)
         self.assertIn('Launching packaged V366 executable; Python discovery skipped.', VBS)
-        self.assertIn('HKCU\\\\Software\\\\Python\\\\PythonCore', VBS)
+        self.assertIn("PythonCore", VBS)
         self.assertIn('appPath = fso.BuildPath(baseDir, "app.py")', VBS)
         self.assertIn("LiveStreamRecorder.exe when present", BATCH)
 

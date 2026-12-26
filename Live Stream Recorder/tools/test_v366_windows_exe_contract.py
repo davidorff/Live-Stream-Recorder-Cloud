@@ -21,7 +21,7 @@ class V366WindowsExeContractTests(unittest.TestCase):
         self.assertIn('_VENDOR_DIR = RESOURCE_DIR / "vendor"', APP)
         self.assertEqual(
             APP.count('RESOURCE_DIR / "hls_engine" / "dist" / "remux_worker.bundle.js"'),
-            6,
+            7,
         )
 
     def test_headless_smoke_test_checks_bundled_resources_without_starting_gui(self):

@@ -139,7 +139,7 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn('APP_VERSION = "V367"', self.app)
         self.assertIn("HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362", self.app)
         self.assertIn("HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362", self.app)
-        self.assertIn("pageStatus(\\"offscreen_required\\"", self.main)
+        self.assertIn('pageStatus("offscreen_required"', self.main)
         self.assertIn("WEBRTC_MEDIA_START_THRESHOLD_BYTES", self.main)
         self.assertIn("startRamOnRunningApp", self.background)
         self.assertNotIn("chrome.debugger", self.background)

@@ -176,9 +176,9 @@ jobs:
       - name: Build V367 source overlay ZIP and verify allowlist, CRC and SHA-256
         shell: bash
         env:
-          GITHUB_SHA: \${{ github.sha }}
-          GITHUB_REF_NAME: \${{ github.ref_name }}
-          RUNNER_TEMP: \${{ runner.temp }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -224,16 +224,16 @@ jobs:
               "draft_release_digest": "PENDING",
               "real_user_pc_webrtc_recording": "NOT_TESTED"
           }
-          info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
           report_path = root / "V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt"
           report = report_path.read_text(encoding="utf-8")
           report = report.replace("상태: PENDING_GITHUB_HOSTED_ACTIONS", "상태: PASS (GitHub-hosted Actions, ubuntu-24.04)")
           report += (
-              "\\nGitHub-hosted 검증: V367 계약, Python/JavaScript 구문, V366/V365, "
-              "V356~V365 HLS/Worker/MSE/증거 회귀, V332~V365 Edge 회귀, ZIP CRC/SHA-256: PASS.\\n"
-              "Edge 실제 WebRTC 재생·녹화: NOT TESTED (사용자 PC 실기기 검증 필요).\\n"
-              "CDP debugger: NOT USED. MSE raw payload capture: DISABLED.\\n"
+              "\nGitHub-hosted 검증: V367 계약, Python/JavaScript 구문, V366/V365, "
+              "V356~V365 HLS/Worker/MSE/증거 회귀, V332~V365 Edge 회귀, ZIP CRC/SHA-256: PASS.\n"
+              "Edge 실제 WebRTC 재생·녹화: NOT TESTED (사용자 PC 실기기 검증 필요).\n"
+              "CDP debugger: NOT USED. MSE raw payload capture: DISABLED.\n"
           )
           report_path.write_text(report, encoding="utf-8")
 
@@ -257,7 +257,7 @@ jobs:
               if bad:
                   raise SystemExit(f"ZIP CRC failure: {bad}")
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          (temp / (archive_name + ".sha256")).write_text(f"{digest}  {archive_name}\\n", encoding="ascii")
+          (temp / (archive_name + ".sha256")).write_text(f"{digest}  {archive_name}\n", encoding="ascii")
           print("V367_OVERLAY_ZIP_SHA256=" + digest)
           print("V367_OVERLAY_ZIP_BYTES=" + str(archive.stat().st_size))
           PY
@@ -265,8 +265,8 @@ jobs:
       - name: Create or update GitHub Draft Release
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
-          RUNNER_TEMP: \${{ runner.temp }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/LiveStream-Recorder-V367-WebRTC-MAINWorld-Log-Diet-Source-Overlay.zip"
@@ -326,4 +326,4 @@ jobs:
           test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
           test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
           test "$uploaded_sha" = "sha256:$expected_sha"
-          printf '%s\\n' "$release_json"
+          printf '%s\n' "$release_json"

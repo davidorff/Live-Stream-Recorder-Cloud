@@ -34,6 +34,19 @@ Else
   logPath = fso.BuildPath(sh.ExpandEnvironmentStrings("%TEMP%"), "lsr_python_launcher_diagnostic.log")
 End If
 
+' V366 packaged mode: the single-file EXE carries its own Python runtime.
+' Keep the legacy system-Python discovery path untouched as a compatibility fallback.
+packagedExePath = fso.BuildPath(baseDir, "LiveStreamRecorder.exe")
+If fso.FileExists(packagedExePath) Then
+  launchArgs = Q(packagedExePath)
+  For argIndex = 0 To WScript.Arguments.Count - 1
+    launchArgs = launchArgs & " " & Q(WScript.Arguments(argIndex))
+  Next
+  Call LogLine(fso, logPath, "Launching packaged V366 executable; Python discovery skipped.")
+  sh.Run launchArgs, 0, False
+  WScript.Quit 0
+End If
+
 Call LogLine(fso, logPath, "===== LiveStream Recorder V210 automatic Python discovery start =====")
 Call LogLine(fso, logPath, "Application directory: " & baseDir)
 Call LogLine(fso, logPath, "Python discovery: registry, Python Launcher, PATH, common install folders and Runner Tool Cache.")

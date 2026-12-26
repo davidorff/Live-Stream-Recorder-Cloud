@@ -1,22 +1,29 @@
 {
   "app_version": "V368",
   "base_app_version": "V367",
-  "edge_bridge_version": "V367",
-  "edge_bridge_manifest_version": "0.54.0",
+  "edge_bridge_version": "V368",
+  "edge_bridge_manifest_version": "0.55.0",
   "source_branch": "work/lsr-v368-remove-manual-youtube-recheck-20261226",
   "source_commit": "PENDING_GITHUB_HOSTED_ACTIONS",
   "changes": [
     "Remove the unused YouTube information recheck item from the right-click menu.",
     "Remove the menu-only recheck callback and its YouTube eligibility calculation.",
-    "Retain automatic YouTube metadata probes, retry scheduling, persisted backoff state, and recording-triggered metadata refresh."
+    "Retain automatic YouTube metadata probes, retry scheduling, persisted backoff state, and recording-triggered metadata refresh.",
+    "Collect selected-frame non-secret HLS browser request context before recording-active polling completes.",
+    "Preserve the browser request context through candidate cookie handling and allow exact-URL cookie lookup after recording becomes active.",
+    "On an initial zero-byte HLS preflight HTTP 400 only, wait up to 2.5 seconds for newer same-stream browser context and retry once."
   ],
   "preservation": {
     "automatic_youtube_metadata_probe": "unchanged",
     "youtube_failure_retry_backoff": "unchanged",
     "youtube_backoff_persistence": "unchanged",
-    "webrtc_main_world_bridge": "unchanged",
-    "diagnostic_log_diet": "unchanged",
-    "hls_worker_mse_recording": "unchanged",
+    "webrtc_main_world_bridge": "retained",
+    "diagnostic_log_diet": "retained",
+    "hls_worker_mse_recording": "retained",
+    "source_timeline_and_media_payload": "not_modified",
+    "http400_retry": "initial-preflight-only; one attempt; same-logical-stream fresh context required",
+    "credentials": "cookie/auth metadata retained only under existing selected-frame recording-active and URL scope",
+    "cdp_debugger": "not_used",
     "user_data_cleanup": "not_added"
   },
   "validation": "PENDING_GITHUB_HOSTED_ACTIONS",

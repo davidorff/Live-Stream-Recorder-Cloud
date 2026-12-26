@@ -11,8 +11,8 @@ const mseSource = fs.readFileSync(path.join(ext, "mse_append_metadata_main.js"),
 const workerSource = fs.readFileSync(path.join(ext, "blob_worker_webcrypto_metadata_main.js"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, "manifest.json"), "utf8"));
 
-assert.equal(manifest.version, "0.54.0");
-assert.equal(manifest.name, "LiveStream Recorder Bridge V367");
+assert.equal(manifest.version, "0.55.0");
+assert.equal(manifest.name, "LiveStream Recorder Bridge V368");
 assert.ok(!manifest.permissions.includes("debugger"));
 assert.ok(!bridgeSource.includes("chrome.debugger"));
 assert.ok(bridgeSource.includes("MSE_PAYLOAD_MAX_PENDING_BYTES_V353 = 256 * 1024 * 1024"));

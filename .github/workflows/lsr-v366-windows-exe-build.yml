@@ -77,10 +77,6 @@ jobs:
 
       - name: Build and verify V366 single-file EXE overlay
         shell: pwsh
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
-          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           $ErrorActionPreference = "Stop"
           & ".\Live Stream Recorder\tools\build_v366_windows_exe.ps1"

@@ -13,7 +13,14 @@ const workerHook = fs.readFileSync(path.join(extension, "worker_webcrypto_main.j
 const stateHook = fs.readFileSync(path.join(extension, "player_state_diagnostics_main.js"), "utf8");
 const isolated = manifest.content_scripts.find(item => item.world === "ISOLATED" && item.run_at === "document_start" && item.all_frames === true && item.js.includes("player_network_trace_bridge.js"));
 assert.ok(isolated, "lightweight all-frame media-element scanner must remain");
-assert.ok(!manifest.content_scripts.some(item => item.world === "MAIN"), "MAIN observers must be dynamically injected only into selected player frames");
+const mainWorldScripts = manifest.content_scripts.filter(item => item.world === "MAIN");
+assert.equal(mainWorldScripts.length, 1, "only the narrowly-scoped WebRTC peer hook may be registered in MAIN world");
+const webrtcMain = mainWorldScripts[0];
+assert.ok(webrtcMain.js.includes("webrtc_page_main.js"), "the WebRTC hook must run in page MAIN world");
+assert.deepEqual(webrtcMain.matches, ["https://*.goststream.com/*", "http://*.goststream.com/*"], "MAIN hook must be limited to Goststream hosts");
+assert.equal(webrtcMain.run_at, "document_start", "WebRTC constructor hook must run before page initialization");
+assert.equal(webrtcMain.all_frames, true, "WebRTC hook must cover player iframes");
+assert.ok(!mainWorldScripts.some(item => item.js.some(name => name !== "webrtc_page_main.js")), "other MAIN observers remain dynamically scoped to selected player frames");
 assert.ok(background.includes('"media_observer_bridge.js"'), "the isolated observer relay must be dynamically injected after exact frame registration");
 assert.ok(background.includes('target,world:"ISOLATED",injectImmediately:true'));
 assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0","0.54.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");

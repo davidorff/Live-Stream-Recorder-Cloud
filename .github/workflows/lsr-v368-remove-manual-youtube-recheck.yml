@@ -1,4 +1,4 @@
-name: LSR V368 remove manual YouTube recheck menu
+name: LSR V368 HLS HTTP 400 context recovery and menu cleanup
 
 on:
   push:
@@ -51,18 +51,34 @@ jobs:
           ).splitlines())
           allowed = {
               ".github/workflows/lsr-v368-remove-manual-youtube-recheck.yml",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_CHANGELOG_KO.txt",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_PATCH_README_KO.txt",
+              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt",
               "Live Stream Recorder/app.py",
+              "Live Stream Recorder/edge_extension/background.js",
+              "Live Stream Recorder/edge_extension/manifest.json",
+              "Live Stream Recorder/hls_engine/engine.py",
+              "Live Stream Recorder/tools/test_v332_player_trace_frame_identity_contract.cjs",
+              "Live Stream Recorder/tools/test_v333_player_response_header_trace_contract.cjs",
+              "Live Stream Recorder/tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
+              "Live Stream Recorder/tools/test_v335_blob_worker_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v337_mse_append_metadata_contract.cjs",
+              "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
+              "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
               "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v353_lossless_mse_worker_capture_contract.cjs",
               "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
               "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
               "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v362_worker_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v363_parent_response_source_probe_contract.cjs",
+              "Live Stream Recorder/tools/test_v364_response_complete_refresh_contract.cjs",
+              "Live Stream Recorder/tools/test_v365_worker_source_freshness_contract.cjs",
               "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
               "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v368_hls_initial_http_400_context_retry.py",
               "Live Stream Recorder/tools/test_v368_remove_manual_youtube_recheck.py",
-              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json",
-              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_CHANGELOG_KO.txt",
-              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt",
-              "Live Stream Recorder/V368_YOUTUBE_RECHECK_MENU_REMOVAL_PATCH_README_KO.txt",
           }
           if changed != allowed:
               raise SystemExit(
@@ -77,14 +93,16 @@ jobs:
           bridge = (root / "edge_extension" / "webrtc_bridge.js").read_text(encoding="utf-8")
           main = (root / "edge_extension" / "webrtc_page_main.js").read_text(encoding="utf-8")
           background = (root / "edge_extension" / "background.js").read_text(encoding="utf-8")
+          engine = (root / "hls_engine" / "engine.py").read_text(encoding="utf-8")
 
           assert 'APP_VERSION = "V368"' in app
-          assert manifest["name"] == "LiveStream Recorder Bridge V367"
-          assert manifest["version"] == "0.54.0"
+          assert manifest["name"] == "LiveStream Recorder Bridge V368"
+          assert manifest["version"] == "0.55.0"
+          assert manifest["action"]["default_title"] == "LiveStream Recorder Bridge V368"
           assert "debugger" not in manifest.get("permissions", [])
           assert "chrome.debugger" not in background
-          assert 'const HLS_BRIDGE_VERSION = "V367";' in background
-          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";' in background
+          assert 'const HLS_BRIDGE_VERSION = "V368";' in background
+          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0";' in background
           main_entries = [x for x in manifest["content_scripts"] if "webrtc_page_main.js" in x.get("js", [])]
           bridge_entries = [x for x in manifest["content_scripts"] if "webrtc_bridge.js" in x.get("js", [])]
           assert len(main_entries) == len(bridge_entries) == 1
@@ -108,7 +126,24 @@ jobs:
           assert "def _queue_youtube_probe(" in app
           assert "youtube_probe_retry_policy_v366(" in app
           assert "if retry_after > now and not explicit_user_request:" in app
-          print("V368 menu removal and automatic YouTube backoff preservation: PASS")
+
+          # HLS start-time HTTP 400 recovery is bounded and requires fresh,
+          # same-logical-stream browser request context; no blind retry or
+          # recording-time media/timeline changes.
+          assert "def _hls_http_status_from_exception_v368(" in app
+          assert "RAM_HLS_INITIAL_HTTP_400_CONTEXT_RETRY_V368" in app
+          assert "HLS_DISK_INITIAL_HTTP_400_CONTEXT_RETRY_V368" in app
+          assert "retry_only_with_newer_same_stream_browser_context=True" in app
+          assert "wait_seconds=2.5" in app
+          assert "const browserContextAllowed = !!scopeFrame" in background
+          assert "request_headers: browserContextAllowed ?" in background
+          assert "const rawRequestCookie = recordingFrame && knownMediaPath" in background
+          assert "cookie_lookup_attempted: recordingFrame && (knownMediaPath" in background
+          assert '"sec-ch-ua": "Sec-CH-UA"' in app
+          assert "def _emit_request_context_profile(" in engine
+          assert '"header_values_logged": False' in engine
+          assert '"cookie_value_logged": False' in engine
+          print("V368 menu removal, YouTube backoff, and HLS HTTP 400 context recovery: PASS")
           PY
 
       - name: Validate Python and JavaScript syntax
@@ -123,6 +158,8 @@ jobs:
             "$root/hls_diagnostic_compaction.py" \
             "$root/hls_browser_context.py" \
             "$root/hls_engine/single_mp4.py" \
+            "$root/hls_engine/engine.py" \
+            "$root/tools/test_v368_hls_initial_http_400_context_retry.py" \
             "$root/tools/test_v367_webrtc_and_log_diet_contract.py" \
             "$root/tools/test_v368_remove_manual_youtube_recheck.py" \
             "$root/tools/test_v356_page_worker_response_correlation.py" \
@@ -141,6 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           python tools/test_v368_remove_manual_youtube_recheck.py
+          python tools/test_v368_hls_initial_http_400_context_retry.py
           python tools/test_v367_webrtc_and_log_diet_contract.py
 
       - name: Run V366/V365 and inherited log-diet regressions
@@ -215,6 +253,7 @@ jobs:
           archive = temp / archive_name
           allow = [
               "app.py",
+              "hls_engine/engine.py",
               "edge_extension/manifest.json",
               "edge_extension/background.js",
               "edge_extension/webrtc_bridge.js",
@@ -235,6 +274,7 @@ jobs:
               "hls_diagnostic_policy_v367.py",
               "tools/test_v367_webrtc_and_log_diet_contract.py",
               "tools/test_v368_remove_manual_youtube_recheck.py",
+              "tools/test_v368_hls_initial_http_400_context_retry.py",
               "tools/test_v366_evidence_ttl_youtube_backoff.py",
               "tools/test_v352_detected_start_filename_mse_contract.py",
               "tools/test_v358_mse_recovery_contract.py",
@@ -253,10 +293,12 @@ jobs:
           info = json.loads(info_path.read_text(encoding="utf-8"))
           info["source_commit"] = os.environ["GITHUB_SHA"]
           info["source_branch"] = os.environ["GITHUB_REF_NAME"]
-          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["edge_bridge_version"] = "V368"
+          info["edge_bridge_manifest_version"] = "0.55.0"
           info["validation"] = {
-              "python_syntax": "PASS",
+              "python_javascript_syntax": "PASS",
               "v368_menu_removal_and_auto_youtube_backoff_contracts": "PASS",
+              "v368_hls_initial_http_400_context_retry_contracts": "PASS",
               "v367_webrtc_and_log_diet_contracts": "PASS",
               "v366_youtube_backoff_and_evidence_ttl": "PASS",
               "v356_to_v365_hls_worker_mse_and_evidence": "PASS",
@@ -264,7 +306,7 @@ jobs:
               "source_scope_allowlist": "PASS",
               "source_zip_allowlist_crc_sha256": "PASS",
               "draft_release_digest": "PENDING",
-              "real_user_pc_runtime": "NOT_TESTED"
+              "real_user_pc_hls_recovery": "NOT_TESTED"
           }
           info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -272,11 +314,12 @@ jobs:
           report = report_path.read_text(encoding="utf-8")
           report = report.replace("상태: PENDING_GITHUB_HOSTED_ACTIONS", "상태: PASS (GitHub-hosted Actions, ubuntu-24.04)")
           report += (
-              "\nGitHub-hosted 검증: V368 메뉴 제거/자동 YouTube 보존 계약, V367 WebRTC/로그 절감, "
-              "V366 백오프/증거 TTL, V356~V365 HLS/Worker/MSE/증거 회귀, V332~V365 Edge 회귀, "
-              "Python 구문, ZIP CRC/SHA-256: PASS.\n"
-              "실제 Windows GUI 및 YouTube 재생·녹화: NOT TESTED.\n"
-              "수동 재조회 메뉴/콜백 제거; 자동 메타데이터 조회와 백오프 유지.\n"
+              "\nGitHub-hosted 검증: V368 메뉴 제거/자동 YouTube 보존, HLS HTTP 400 신규 복구 계약, "
+              "V367 WebRTC/로그 절감, V366 백오프/증거 TTL, V356~V365 HLS/Worker/MSE, "
+              "V332~V365 Edge 회귀, Python/JavaScript 구문, ZIP CRC/SHA-256: PASS.\n"
+              "실제 Windows GUI 및 문제 스트림 재녹화: NOT TESTED.\n"
+              "HLS 재시도는 초기 preflight HTTP 400 + 0바이트 + 최신 동일 스트림 문맥에 한해 1회.\n"
+              "헤더/쿠키 값은 로그에 남기지 않으며 CDP/debugger는 사용하지 않음.\n"
           )
           report_path.write_text(report, encoding="utf-8")
 
@@ -312,26 +355,32 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/LiveStream-Recorder-V368-Remove-Manual-YouTube-Recheck-Source-Overlay.zip"
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V368-HLS-HTTP400-Context-Recovery-Source-Overlay.zip"
           tag="lsr-v368-remove-manual-youtube-recheck-20261226"
-          title="Live Stream Recorder V368 remove manual YouTube recheck menu"
+          title="Live Stream Recorder V368 HLS HTTP 400 recovery and menu cleanup"
           notes="$RUNNER_TEMP/v368-release-notes.md"
           cat > "$notes" <<'EOF'
           V368 cumulative source overlay, based on the V367 source state.
 
           UI cleanup:
-          - Remove the unused "YouTube information recheck" right-click menu entry.
-          - Remove only the callback and menu eligibility calculation dedicated to that manual command.
+          - Remove the unused "YouTube information recheck" right-click menu entry and its dedicated callback.
+          - Keep automatic YouTube metadata probes and persisted retry backoff.
 
-          Preserved behavior:
-          - Automatic YouTube metadata probes remain enabled.
-          - Failure-category retry scheduling, persisted backoff cache, and cooldown checks remain unchanged.
-          - Metadata probes associated with a recording request continue to work.
-          - V367 WebRTC MAIN-world bridge and diagnostic log-diet behavior are included unchanged.
-          - Existing HLS/Worker/MSE and recording/recovery paths are retained.
+          HLS initial-request recovery:
+          - Collect non-secret request metadata from the exact selected player frame before recording-active polling completes.
+          - Preserve sanitized browser request headers when a pre-recording browser response becomes a recording candidate.
+          - Defer exact-URL cookie lookup until the selected frame is actively recording.
+          - For RAM and disk only, an initial HLS preflight HTTP 400 with zero output bytes waits up to 2.5 seconds for a newer request context belonging to the same logical stream and retries once only when one is found.
+          - No retry is made with unchanged/stale headers; existing failure preservation remains in place.
 
-          The removed manual command previously wrote a diagnostic event only when clicked; removing it cannot increase general log volume.
-          Windows GUI and real YouTube playback/recording have not been tested by cloud CI.
+          Privacy and preservation:
+          - Credential material remains gated by the existing recording-active frame and URL scope.
+          - Header values, cookies and signed URL values are not written to diagnostics.
+          - No CDP/debugger or raw MSE/Worker payload capture.
+          - V367 WebRTC MAIN-world bridge and diagnostic log-diet behavior remain included.
+          - HLS/Worker/MSE segment selection, TS validation, muxing and recording-time recovery are not changed.
+
+          Windows GUI and real-world HLS re-recording have not been tested by cloud CI.
           EOF
 
           releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"

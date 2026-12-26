@@ -1,7 +1,7 @@
 # V243 CI rerun trigger: Bridge V186 inherited regression expectations corrected
 # V243 SoccerFull HLS text-manifest and PNG/iTXt VOD support
 # -*- coding: utf-8 -*-
-"""LiveStream Recorder V366 - evidence TTL restoration baseline; V367 WebRTC MAIN-world integration and diagnostic log diet; browser payload capture disabled.
+"""LiveStream Recorder V366 - evidence TTL restoration baseline; V367 WebRTC MAIN-world integration and diagnostic log diet; V368 manual YouTube refresh menu removal; browser payload capture disabled.
 
 Realtime HLS/DASH recording to fragmented MP4 (with safe TS fallback) plus direct finite-media downloads to original containers, capability-aware HLS AAC sample-clock correction and diagnostics, persistent stream list/settings, multi-select UI,
 context menu, external-player playlist addition, date-stamped filenames, stream-URL-based de-duplication,
@@ -91,7 +91,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V367"
+APP_VERSION = "V368"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -24192,13 +24192,12 @@ class App(tk.Tk):
         self.context_menu.add_command(label="원본 페이지로 바로가기", command=self.open_source_pages)
         self.context_menu.add_command(label="파일 위치 바로가기", command=self.open_file_location)
         self.context_menu.add_command(label="RAM 녹화로 보내기", command=self.send_to_ram_recording)
-        self.context_menu.add_command(label="YouTube 정보 다시 확인", command=self.recheck_youtube_metadata)
         # Delete/Shift+Delete remain keyboard shortcuts; list deletion and recycle
         # actions are intentionally not exposed in the right-click menu.
         self._context_menu_index = {
             "start": 0, "stop": 1, "inspect": 2, "copy": 3, "player": 4, "player_play": 5,
             "quality_1080": 7, "quality_720": 8, "quality_480": 9, "quality_360": 10,
-            "source_page": 12, "file_location": 13, "send_ram": 14, "youtube_recheck": 15,
+            "source_page": 12, "file_location": 13, "send_ram": 14,
         }
 
     def open_hls_diagnostic_log(self):
@@ -27404,13 +27403,6 @@ class App(tk.Tk):
                         if iid in getattr(self, "iid_to_url", {}) and self._tree_for_iid(iid) is self.list]
         self.context_menu.entryconfigure(
             menu_index["send_ram"], state="normal" if pane_label == "main" and disk_targets else "disabled")
-        youtube_retry_targets = [
-            url for url in urls
-            if str((self.stream_copy(url) or {}).get("protocol") or "").lower() == "youtube"
-            and not active_map.get(url) and url not in pending_urls and url not in deleting_urls
-        ]
-        self.context_menu.entryconfigure(
-            menu_index["youtube_recheck"], state="normal" if youtube_retry_targets else "disabled")
         try:
             self.context_menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -28475,38 +28467,6 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             return
         hls_diag("CONTEXT_MENU_START_DISPATCH", "", f"rows={len(selected_iids)}")
         self._start_iids_by_pane(selected_iids, source="context-menu-record-start")
-
-    def recheck_youtube_metadata(self):
-        """Explicitly bypass automatic retry cooldown for selected YouTube rows."""
-        selected_iids = self._consume_context_menu_targets()
-        if not selected_iids:
-            messagebox.showinfo("안내", "정보를 다시 확인할 YouTube 항목을 선택하세요.", parent=self)
-            return
-        urls = []
-        for iid in selected_iids:
-            url = self.iid_to_url.get(iid)
-            if url and url not in urls:
-                urls.append(url)
-        queued = 0
-        skipped = 0
-        for url in urls:
-            item = self.stream_copy(url) or {}
-            if str(item.get("protocol") or "").lower() != "youtube":
-                skipped += 1
-                continue
-            if url in self._youtube_probing:
-                skipped += 1
-                hls_diag("YOUTUBE_INFO_MANUAL_RECHECK_SKIPPED", item.get("url") or url,
-                         "reason=probe-already-in-flight")
-                continue
-            self._queue_youtube_probe(url, force=True)
-            queued += int(url in self._youtube_probing or url in self._youtube_probe_pending)
-        hls_diag("YOUTUBE_INFO_MANUAL_RECHECK_REQUESTED_V366", "",
-                 f"selected={len(urls)}; queued={queued}; skipped={skipped}; cooldown_bypassed=True")
-        self.status.set(
-            f"YouTube 정보 재확인 {queued}개 항목을 요청했습니다."
-            + (f" (제외 {skipped}개)" if skipped else "")
-        )
 
     def start_all_recording(self):
         # Only currently detected rows are eligible for the bulk-start action.

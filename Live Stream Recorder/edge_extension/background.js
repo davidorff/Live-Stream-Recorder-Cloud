@@ -188,7 +188,9 @@ function safeHeader(headers, name) {
 function safeMediaRequestHeaders(headers, allowCredentialHeaders = false) {
   const allowed = new Set([
     "accept", "accept-language", "sec-fetch-site", "sec-fetch-mode",
-    "sec-fetch-dest", "cache-control", "pragma"
+    "sec-fetch-dest", "sec-fetch-user", "cache-control", "pragma",
+    "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform",
+    "sec-ch-ua-full-version-list", "sec-ch-ua-platform-version", "priority"
   ]);
   const credentialHeaders = new Set([
     "authorization", "x-api-key", "x-auth-token", "x-access-token",
@@ -629,7 +631,15 @@ function rememberRequest(details, onReady) {
   );
   const hlsSegmentRequest = hlsFrameMediaRequest;
   const knownMediaPath = requestLooksLikeMedia(details.url, details);
-  const recordingFrame = v350IsRecordingFrame(details);
+  const scopeFrame = v350FindScopeFrame(details);
+  const recordingFrame = !!(scopeFrame && scopeFrame.recording_active === true);
+  // Non-secret browser request metadata is useful as soon as the user selects
+  // this exact registered frame. Cookie access remains recording-active only.
+  const browserContextAllowed = !!scopeFrame && (
+    Number(details.tabId) === V350_ACTIVE_TAB_ID ||
+    v350IntentActive(Number(details.tabId)) ||
+    recordingFrame
+  );
   const rawRequestCookie = recordingFrame && knownMediaPath ? safeHeader(headers, 'cookie') : '';
   trimDashResourceContextMaps();
   const dashLookupFrame = dashResourceRequest ? dashFrameContextKey(details.tabId, details.frameId) : "";
@@ -658,12 +668,12 @@ function rememberRequest(details, onReady) {
     referer: refererHeader || documentUrl || initiator,
     page_url: documentUrl,
     initiator,
-    origin: recordingFrame ? safeHeader(headers, 'origin') : '',
+    origin: browserContextAllowed ? safeHeader(headers, 'origin') : '',
     // Chrome may omit User-Agent from webRequest requestHeaders. navigator.userAgent
     // provides the actual installed Edge UA instead of a generic fallback.
-    user_agent: recordingFrame ? (safeHeader(headers, 'user-agent') || (typeof navigator !== 'undefined' ? navigator.userAgent : '')) : '',
-    request_headers: recordingFrame ? safeMediaRequestHeaders(headers, signedHtmlKeyRequestCandidate) : {},
-    range_header: recordingFrame ? safeHeader(headers, "range").slice(0,128) : "",
+    user_agent: browserContextAllowed ? (safeHeader(headers, 'user-agent') || (typeof navigator !== 'undefined' ? navigator.userAgent : '')) : '',
+    request_headers: browserContextAllowed ? safeMediaRequestHeaders(headers, signedHtmlKeyRequestCandidate && recordingFrame) : {},
+    range_header: browserContextAllowed ? safeHeader(headers, "range").slice(0,128) : "",
     cookie: rawRequestCookie,
     cookie_host: rawRequestCookie ? host : '',
     cookie_source:rawRequestCookie ? "request-header" : "none",
@@ -717,7 +727,9 @@ function withCandidateCookieContext(url, context, callback) {
   let host = "";
   try { host = new URL(url).hostname.toLowerCase(); } catch (_) { callback(ready); return; }
   if (!v350IsRecordingFrame({tabId:ready.tab_id,frameId:ready.frame_id,documentId:ready.document_id})) {
-    callback({...ready,cookie:"",cookie_host:"",cookie_source:"none",request_headers:{}});
+    // Preserve already-sanitized, non-secret browser headers for the selected
+    // player frame. Credential material remains unavailable until recording is active.
+    callback({...ready,cookie:"",cookie_host:"",cookie_source:"none"});
     return;
   }
   if (ready.cookie && ready.cookie_host === host) { callback(ready); return; }
@@ -2579,7 +2591,10 @@ async function v331EmitNetworkRecord(details, record, eventName, errorCode = "",
   for (const [key,value] of Object.entries(rawHeaders)) {
     const lower = String(key).toLowerCase();
     if (["accept","accept-language","range","referer","origin","user-agent",
-         "sec-fetch-site","sec-fetch-mode","sec-fetch-dest","cache-control","pragma"].includes(lower) &&
+         "sec-fetch-site","sec-fetch-mode","sec-fetch-dest","sec-fetch-user",
+         "sec-ch-ua","sec-ch-ua-mobile","sec-ch-ua-platform",
+         "sec-ch-ua-full-version-list","sec-ch-ua-platform-version","priority",
+         "cache-control","pragma"].includes(lower) &&
         typeof value === "string" && value.length <= 4096 &&
         !/[\r\n]/.test(value)) candidateHeaders[key] = value;
   }
@@ -2799,8 +2814,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V367";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.54.0";
+const HLS_BRIDGE_VERSION = "V368";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

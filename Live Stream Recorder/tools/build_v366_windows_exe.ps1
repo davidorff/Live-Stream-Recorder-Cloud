@@ -224,7 +224,6 @@ $zipBytes = (Get-Item -LiteralPath $ZipPath).Length
 $buildInfo.validation.zip_allowlist_crc_and_entry_sha256 = 'PASS'
 $releaseBuildInfoPath = Join-Path $env:RUNNER_TEMP $BuildInfoName
 $buildInfo | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $releaseBuildInfoPath -Encoding utf8
-Copy-Item -LiteralPath $BuildInfoPath -Destination (Join-Path $env:RUNNER_TEMP $BuildInfoName) -Force
 
 Write-Host "V366_WINDOWS_EXE=$exePath"
 Write-Host "V366_WINDOWS_EXE_BYTES=$exeSize"

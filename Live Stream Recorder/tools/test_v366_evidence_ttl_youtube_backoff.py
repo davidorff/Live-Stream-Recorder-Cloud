@@ -194,7 +194,7 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     ast.parse(app, filename=str(app_path))
 
     assert 'LiveStream Recorder V366 - evidence TTL restoration' in app
-    assert 'APP_VERSION = "V367"' in app
+    assert 'APP_VERSION = "V368"' in app
     assert "from hls_runtime_policy_v366 import" in app
     assert "load_youtube_probe_backoff_cache_v366" in app
     assert "save_youtube_probe_backoff_cache_v366" in app
@@ -223,10 +223,12 @@ def test_app_source_wires_policies_without_removing_recording_paths():
     assert "youtube_probe_backoff_logged" in app
     assert "explicit_user_request = bool(" in app
     assert "url in self._youtube_start_requested or url in self._youtube_ram_start_requested" in app
-    assert "def recheck_youtube_metadata(self):" in app
-    assert 'label="YouTube 정보 다시 확인"' in app
-    assert 'menu_index["youtube_recheck"]' in app
-    assert 'self._queue_youtube_probe(url, force=True)' in app
+    # V368 removes the optional manual menu route only; automatic probes and backoff remain.
+    assert "def recheck_youtube_metadata(self):" not in app
+    assert 'label="YouTube 정보 다시 확인"' not in app
+    assert 'menu_index["youtube_recheck"]' not in app
+    assert "YOUTUBE_INFO_MANUAL_RECHECK_REQUESTED_V366" not in app
+    assert "def _queue_youtube_probe(" in app
     assert "url in self._youtube_start_requested or url in self._youtube_ram_start_requested" in app
     assert "if retry_after > now and not explicit_user_request:" in app
     assert "metadata_checked=False; success_not_assumed=True" in app

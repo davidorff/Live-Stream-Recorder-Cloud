@@ -58,6 +58,10 @@ jobs:
               "Live Stream Recorder/edge_extension/webrtc_page_main.js",
               "Live Stream Recorder/hls_diagnostic_policy_v367.py",
               "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
               "Live Stream Recorder/tools/test_v332_player_trace_frame_identity_contract.cjs",
               "Live Stream Recorder/tools/test_v333_player_response_header_trace_contract.cjs",
               "Live Stream Recorder/tools/test_v334_webrequest_completion_listener_filter_contract.cjs",
@@ -126,6 +130,10 @@ jobs:
             "$root/hls_browser_context.py" \
             "$root/hls_engine/single_mp4.py" \
             "$root/tools/test_v367_webrtc_and_log_diet_contract.py" \
+            "$root/tools/test_v356_page_worker_response_correlation.py" \
+            "$root/tools/test_v357_failed_ytdlp_stage_preservation.py" \
+            "$root/tools/test_v358_mse_recovery_contract.py" \
+            "$root/tools/test_v352_detected_start_filename_mse_contract.py" \
             "$root/tools/test_v366_evidence_ttl_youtube_backoff.py" \
             "$root/tools/test_v365_fmp4_overlap_log_diet.py" \
             "$root/tools/test_v263_log_diet.py"
@@ -225,6 +233,10 @@ jobs:
               "tools/test_v365_worker_source_freshness_contract.cjs",
               "hls_diagnostic_policy_v367.py",
               "tools/test_v367_webrtc_and_log_diet_contract.py",
+              "tools/test_v352_detected_start_filename_mse_contract.py",
+              "tools/test_v358_mse_recovery_contract.py",
+              "tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "tools/test_v356_page_worker_response_correlation.py",
               "V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
               "V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
               "V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt",

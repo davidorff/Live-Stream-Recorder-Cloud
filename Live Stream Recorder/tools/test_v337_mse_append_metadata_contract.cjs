@@ -14,7 +14,7 @@ const vm = require("node:vm");
   const manifest = JSON.parse(fs.readFileSync(path.join(extension, "manifest.json"), "utf8"));
   const workerHook = fs.readFileSync(path.join(extension, "blob_worker_webcrypto_metadata_main.js"), "utf8");
 
-  assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0","0.54.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");
+  assert.ok(["0.52.82","0.52.83","0.52.84","0.52.85","0.52.86","0.52.87","0.52.88","0.52.89","0.52.90","0.52.91","0.52.92","0.52.93","0.52.94","0.52.95","0.52.96","0.52.97","0.52.98","0.52.99","0.53.0","0.54.0","0.55.0"].includes(manifest.version), "V365 accepts the current Edge Bridge manifest revision");
   assert.equal(manifest.permissions.includes("debugger"), false, "CDP permission must remain removed");
   assert.equal(manifest.permissions.length, new Set(manifest.permissions).size, "permissions must be unique");
   const mainWorldHooks = manifest.content_scripts.filter(row => row.world === "MAIN");

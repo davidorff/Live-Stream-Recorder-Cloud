@@ -1,0 +1,114 @@
+name: LSR V366 Windows x64 EXE build
+
+on:
+  push:
+    branches:
+      - work/lsr-v366-windows-exe-cloud-build-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v366-windows-exe-cloud-build
+  cancel-in-progress: false
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - name: Checkout V366 cloud source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up CPython 3.12 x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Set up Node.js for Edge Bridge syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate V366 Python, Edge and frozen-build contracts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = "Live Stream Recorder"
+          $pythonFiles = @(
+            "$root\app.py",
+            "$root\hls_browser_context.py",
+            "$root\hls_diagnostic_compaction.py",
+            "$root\hls_runtime_policy_v366.py",
+            "$root\mse_lossless_recovery.py",
+            "$root\mse_capture_lifecycle_v360.py",
+            "$root\mse_capture_ui_progress_v361.py",
+            "$root\hls_engine\__init__.py",
+            "$root\hls_engine\engine.py",
+            "$root\hls_engine\single_mp4.py",
+            "$root\tools\test_v366_windows_exe_contract.py"
+          )
+          foreach ($file in $pythonFiles) {
+            python -m py_compile $file
+            if ($LASTEXITCODE -ne 0) { throw "Python compile failed: $file" }
+          }
+          python "$root\tools\test_v366_windows_exe_contract.py"
+          if ($LASTEXITCODE -ne 0) { throw "V366 Windows EXE contract tests failed." }
+          foreach ($file in Get-ChildItem "$root\edge_extension" -Filter "*.js" -File) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Edge JavaScript syntax failed: $($file.Name)" }
+          }
+
+      - name: Install pinned PyInstaller
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --disable-pip-version-check --no-cache-dir "PyInstaller==6.22.3"
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller installation failed." }
+          $version = (python -m PyInstaller --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -ne "6.22.3") {
+            throw "Unexpected PyInstaller version: $version"
+          }
+          Write-Host "Pinned PyInstaller version: $version"
+
+      - name: Build and verify V366 single-file EXE overlay
+        shell: pwsh
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          & ".\Live Stream Recorder\tools\build_v366_windows_exe.ps1"
+          if ($LASTEXITCODE -ne 0) { throw "V366 Windows EXE packaging failed." }
+
+      - name: Publish separate V366 Windows EXE Draft Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lsr-v366-windows-exe-20261226
+          target_commitish: ${{ github.sha }}
+          name: Live Stream Recorder V366 - Windows x64 EXE
+          draft: true
+          prerelease: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ runner.temp }}/LiveStream-Recorder-V366-Windows-x64-EXE-Overlay.zip
+            ${{ runner.temp }}/LiveStream-Recorder-V366-Windows-x64-EXE-Overlay.zip.sha256
+            ${{ runner.temp }}/Live-Stream-Recorder-V366-Windows-x64-BUILD_INFO.json
+          body: |
+            V366 single-file Windows x64 GUI executable built on the standard GitHub-hosted windows-2025 runner.
+
+            The EXE embeds CPython 3.12 x64, Tk/Tcl, LSR Python modules, the CA bundle, vendored urllib3 and the HLS remux Worker resource. The existing Edge Bridge V365 / manifest 0.53.0 and Native Messaging installation identity are retained.
+
+            This is an overlay for an existing V366 installation, not a clean-install setup. Keep the existing tools\ffmpeg.exe and all stable/nightly yt-dlp and Deno files in the installation's tools folder. These media tools are deliberately not bundled or overwritten. Existing AppData, hls_source_evidence, settings, recordings, browser profiles and recovery files are not part of this package.
+
+            run_hidden.vbs and the RAM Native Host launch the packaged EXE when present. If the EXE is moved away, the original CPython app.py launch path remains as a rollback fallback.
+
+            CI validates the x64 PE, frozen resource paths, bundled imports, Edge extension/native host sidecars, no-CDP policy, V362 payload-capture-disabled contract, V360 MSE recovery modules and ZIP entry hashes. Real Edge playback/recording on the user's PC remains NOT TESTED.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

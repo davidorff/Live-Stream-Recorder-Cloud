@@ -11,7 +11,7 @@ const mseSource = fs.readFileSync(path.join(ext, "mse_append_metadata_main.js"),
 const workerSource = fs.readFileSync(path.join(ext, "blob_worker_webcrypto_metadata_main.js"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, "manifest.json"), "utf8"));
 
-assert.equal(manifest.version, "0.52.97");
+assert.equal(manifest.version, "0.53.0");
 assert.equal(manifest.name, "LiveStream Recorder Bridge V356");
 assert.ok(!manifest.permissions.includes("debugger"));
 assert.ok(!bridgeSource.includes("chrome.debugger"));

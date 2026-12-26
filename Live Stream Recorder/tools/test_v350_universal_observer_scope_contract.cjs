@@ -22,7 +22,7 @@ assert.equal(manifest.manifest_version,3);
 assert.equal(manifest.version,"0.53.0");
 assert.equal(manifest.name,"LiveStream Recorder Bridge V365");
 assert.equal(manifest.action.default_title,"LiveStream Recorder Bridge V365");
-assert.match(app,/APP_VERSION\s*=\s*"V365"/);
+assert.match(app,/APP_VERSION\s*=\s*"V366"/);
 assert.equal(manifest.permissions.includes("debugger"),false);
 assert.ok(!background.includes("chrome.debugger"));
 assert.ok(!background.includes("tvwiki25.site"));

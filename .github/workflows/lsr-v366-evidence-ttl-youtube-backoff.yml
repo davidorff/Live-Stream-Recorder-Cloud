@@ -1,7 +1,10 @@
 name: LSR V366 evidence TTL and YouTube retry backoff
 
-# Manual dispatch only: do not consume or repeatedly fail free runners on every source commit.
+# Keep manual dispatch and automatically validate this isolated repair branch on push.
 on:
+  push:
+    branches:
+      - work/lsr-v366-fix-test-path-20261226
   workflow_dispatch:
 
 permissions:

@@ -70,6 +70,7 @@ jobs:
               "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
               "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
               "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v353_lossless_mse_worker_capture_contract.cjs",
               "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
               "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
               "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",

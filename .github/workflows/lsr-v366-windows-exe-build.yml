@@ -58,7 +58,8 @@ jobs:
           }
           python "$root\tools\test_v366_windows_exe_contract.py"
           if ($LASTEXITCODE -ne 0) { throw "V366 Windows EXE contract tests failed." }
-          foreach ($file in Get-ChildItem "$root\edge_extension" -Filter "*.js" -File) {
+          $jsFiles = Get-ChildItem "$root\edge_extension" -Filter "*.js" -File
+          foreach ($file in $jsFiles) {
             node --check $file.FullName
             if ($LASTEXITCODE -ne 0) { throw "Edge JavaScript syntax failed: $($file.Name)" }
           }

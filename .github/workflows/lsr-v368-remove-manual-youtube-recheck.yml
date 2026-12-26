@@ -249,7 +249,7 @@ jobs:
 
           root = Path("Live Stream Recorder")
           temp = Path(os.environ["RUNNER_TEMP"])
-          archive_name = "LiveStream-Recorder-V368-Remove-Manual-YouTube-Recheck-Source-Overlay.zip"
+          archive_name = "LiveStream-Recorder-V368-HLS-HTTP400-Context-Recovery-Source-Overlay.zip"
           archive = temp / archive_name
           allow = [
               "app.py",

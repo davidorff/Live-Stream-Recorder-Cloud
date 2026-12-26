@@ -43,7 +43,7 @@ jobs:
           import subprocess
           from pathlib import Path
 
-          base = "8c8ec5ad32e996079b0cf5b280c816e6e761a7be"
+          base = "eeb48c13652e1b9286b4cb913dfef38ef88c0ef5"
           changed = set(subprocess.check_output(
               ["git", "diff", "--name-only", base, "HEAD"], text=True
           ).splitlines())

@@ -2299,7 +2299,7 @@ def _hls_http_status_from_exception_v368(error):
         current = getattr(current, "reason", None) or getattr(current, "__cause__", None)
     # The dedicated engine's safe summary uses the stable token "http-NNN".
     # Only the numeric token is returned; raw exception text is never logged here.
-    match = re.search(r"(?i)\\bhttp[- ](\\d{3})\\b", str(error or ""))
+    match = re.search(r"(?i)\bhttp[- ](\d{3})\b", str(error or ""))
     return int(match.group(1)) if match else 0
 
 

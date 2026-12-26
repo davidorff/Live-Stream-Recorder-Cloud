@@ -680,8 +680,12 @@ function rememberRequest(details, onReady) {
     partition_key_available:false,
     partitioned_cookie_count:0,
     unpartitioned_cookie_count:0,
-    cookie_lookup_done: !knownMediaPath || !!rawRequestCookie,
-    cookie_lookup_attempted: knownMediaPath || !!rawRequestCookie,
+    // A selected-frame request observed before recording starts has not
+    // attempted a credential lookup. Keep it eligible for an exact-URL cookie
+    // lookup once recording is active.
+    cookie_lookup_done: !(recordingFrame && knownMediaPath && !rawRequestCookie &&
+      chrome.cookies && typeof chrome.cookies.getAll === "function" && allowCookieLookup),
+    cookie_lookup_attempted: recordingFrame && (knownMediaPath || !!rawRequestCookie),
     pending_ready_callbacks: []
   };
   requestContext.set(details.requestId, context);

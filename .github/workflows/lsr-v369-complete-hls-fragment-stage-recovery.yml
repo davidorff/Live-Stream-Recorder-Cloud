@@ -431,14 +431,33 @@ jobs:
           # Draft release creation can leave the tag ref absent. Create and verify the
           # exact tag before exposing the release assets so canonical URLs are valid.
           if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            git tag "$tag" "$GITHUB_SHA"
+            git tag "$tag" "723a5376b2a7e8652fc5d089ec3ac39d890c0417"
             git push origin "refs/tags/$tag"
           fi
           git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
-          echo "V369_GIT_TAG_REF_VERIFIED=PASS"
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
+          test "$tag_commit" = "723a5376b2a7e8652fc5d089ec3ac39d890c0417"
+          echo "V369_GIT_TAG_REF_AND_TARGET_VERIFIED=PASS"
 
+          expected_page_url="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+          expected_asset_prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/"
           releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          existing_release="$(printf '%s' "$releases" | jq -c --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last // empty')"
+          release_id="$(printf '%s' "$existing_release" | jq -r '.id // empty')"
+
+          # GitHub can preserve an old untagged URL when a draft created without a
+          # tag is later patched to use a tag. Delete only that stale draft record;
+          # deleting a release does not delete the separately verified Git tag.
+          if [ -n "$release_id" ]; then
+            existing_page_url="$(printf '%s' "$existing_release" | jq -r '.html_url // empty')"
+            bad_asset_urls="$(printf '%s' "$existing_release" | jq --arg prefix "$expected_asset_prefix" '[.assets[]? | select(((.browser_download_url // "") | startswith($prefix)) | not)] | length')"
+            if [ "$existing_page_url" != "$expected_page_url" ] || [ "$bad_asset_urls" -gt 0 ]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$release_id" >/dev/null
+              echo "V369_STALE_UNTAGGED_DRAFT_RELEASE_REMOVED=PASS"
+              release_id=""
+            fi
+          fi
+
           if [ -n "$release_id" ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
               -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
@@ -471,10 +490,17 @@ jobs:
           release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
           expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
           uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          page_url="$(printf '%s' "$release_json" | jq -r '.html_url')"
+          asset_url="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .browser_download_url')"
+          expected_asset_url="$expected_asset_prefix$(basename "$archive")"
           test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
           test "$(printf '%s' "$release_json" | jq -r .tag_name)" = "$tag"
+          test "$page_url" = "$expected_page_url"
+          test "$asset_url" = "$expected_asset_url"
           test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
           echo "V369_RELEASE_TAG_NAME_VERIFIED=PASS"
+          echo "V369_RELEASE_PAGE_URL_VERIFIED=PASS"
+          echo "V369_RELEASE_ASSET_URL_VERIFIED=PASS"
           test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
           test "$uploaded_sha" = "sha256:$expected_sha"
           printf '%s\n' "$release_json" > "$RUNNER_TEMP/v369-release-verification.json"

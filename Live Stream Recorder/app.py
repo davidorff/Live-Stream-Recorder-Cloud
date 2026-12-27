@@ -91,7 +91,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V369"
+APP_VERSION = "V370"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -33193,7 +33193,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                         r"[^A-Za-z0-9_.:-]", "_", native_validation_reason
                     )[:100] or "native-mp4-candidate-rejected"
                     hls_diag(
-                        "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V369",
+                        "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V370",
                         original_capture_url,
                         f"job_id={vod_job_id}; native_mp4_reason={native_validation_code}; "
                         f"playlist_duration_seconds={selected_expected_duration}; "
@@ -33234,6 +33234,8 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             "complete_fragment_stage_recovery=True; "
                             f"source_fragments={stage_recovery.get('source_fragment_count')}; "
                             f"media_kind={stage_recovery.get('media_kind')}; "
+                            f"tiktikgf_gif_fragments={int(stage_recovery.get('tiktikgf_gif_fragment_count', 0) or 0)}; "
+                            f"tiktikgf_restored_ts_bytes={int(stage_recovery.get('tiktikgf_restored_ts_bytes', 0) or 0)}; "
                             f"duration_s={validation_report.get('duration_seconds')}; "
                             f"duration_status={stage_recovery.get('status')}; "
                             f"duration_delta_s={validation_report.get('duration_delta_seconds')}; "
@@ -33241,7 +33243,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             "exact_ordinal_coverage=True; full_av_decode=True; "
                             "reencode=False; source_fragments_deleted=False"
                         )
-                        rec["ytdlp_complete_fragment_stage_recovered_v369"] = True
+                        rec["ytdlp_complete_fragment_stage_recovered_v370"] = True
                         rec["ytdlp_vod_duration_status"] = str(
                             stage_recovery.get("status") or "complete"
                         )
@@ -33258,12 +33260,14 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             "sha256": str(stage_recovery.get("output_sha256") or ""),
                         }
                         hls_diag(
-                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V369",
+                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V370",
                             original_capture_url,
                             f"job_id={vod_job_id}; output={candidate.name}; "
                             f"output_bytes={candidate.stat().st_size}; "
                             f"source_fragments={stage_recovery.get('source_fragment_count')}; "
                             f"media_kind={stage_recovery.get('media_kind')}; "
+                            f"tiktikgf_gif_fragments={int(stage_recovery.get('tiktikgf_gif_fragment_count', 0) or 0)}; "
+                            f"tiktikgf_restored_ts_bytes={int(stage_recovery.get('tiktikgf_restored_ts_bytes', 0) or 0)}; "
                             f"duration_status={stage_recovery.get('status')}; "
                             f"duration_seconds={validation_report.get('duration_seconds')}; "
                             f"sha256={stage_recovery.get('output_sha256')}; "
@@ -33280,7 +33284,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             f"complete_fragment_stage_recovery_rejected={stage_recovery_reason}"
                         )
                         hls_diag(
-                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V369",
+                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V370",
                             original_capture_url,
                             f"job_id={vod_job_id}; native_mp4_reason={native_validation_code}; "
                             f"recovery_reason={stage_recovery_reason}; "

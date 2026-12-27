@@ -428,6 +428,15 @@ jobs:
           Windows Edge and actual soccerfull.net re-recording remain untested by CI.
           EOF
 
+          # Draft release creation can leave the tag ref absent. Create and verify the
+          # exact tag before exposing the release assets so canonical URLs are valid.
+          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          echo "V369_GIT_TAG_REF_VERIFIED=PASS"
+
           releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
           release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
           if [ -n "$release_id" ]; then

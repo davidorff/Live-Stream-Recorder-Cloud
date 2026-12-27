@@ -1,0 +1,31 @@
+{
+  "app_version": "V370",
+  "edge_bridge_version": "V368",
+  "edge_bridge_manifest_version": "0.55.0",
+  "base_branch": "work/lsr-v369-complete-hls-fragment-stage-recovery-20261227",
+  "base_commit": "afe71126a366e461cc9476ce0e88c5a0c23788c2",
+  "work_branch": "work/lsr-v370-tiktikgf-gif-transport-20261227",
+  "purpose": "Restore the TIKTIKGF GIF palette/gzip transport observed in retained complete yt-dlp HLS VOD fragment stages, then use the existing strict MPEG-TS copy-only assembly and full output validation.",
+  "scope": [
+    "Activate only when the exit-zero native complete-stage recovery path is already selected and exact numbered fragment backups contain GIF87a/GIF89a data.",
+    "Accept only a bounded single-frame GIF profile with full-canvas palette pixels, valid LZW, exactly one TIKTIKGF marker, an explicit big-endian gzip length, valid gzip framing, zero pixel padding, and complete MPEG-TS 188-byte sync cadence.",
+    "Restore each GIF fragment to a separate private normalized stage; preserve every original yt-dlp GIF and Stage file unchanged.",
+    "Require exact 1..N fragment inventory, then pass normalized TS and existing supported TS/PNG inputs to the existing strict assembler.",
+    "Require original selected playlist identity/duration, complete A/V decode, exact source coverage, and final SHA-256 validation before success."
+  ],
+  "protected_features": [
+    "V368 Edge Bridge and manifest 0.55.0 remain unchanged.",
+    "V367 WebRTC MAIN-world document_start all_frames path remains unchanged.",
+    "V293 TIKTIKPX PNG-IDAT, V259 PNG-iTXt, V257/V274 HLS and V321/V322 TS validation/copy-remux modules remain unchanged.",
+    "V368 initial HTTP 400 context refresh, V366 YouTube metadata backoff and existing MSE payload-capture-disabled controls remain unchanged.",
+    "No network fetch, CDP debugger, MSE/Worker payload capture, fragment skipping, 403-to-404 conversion, re-encoding, synthetic media or source cleanup."
+  ],
+  "validation": {
+    "tiktikgf_gif_decoder_unit_tests": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "complete_gif_wrapped_hls_ffmpeg_integration": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "historical_hls_png_worker_webrtc_regressions": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "source_overlay_zip_crc_sha": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "draft_release_asset_digest": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "windows_real_soccerfull_rerecord": "NOT_TESTED"
+  }
+}

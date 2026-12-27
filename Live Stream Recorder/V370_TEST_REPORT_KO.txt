@@ -1,0 +1,25 @@
+Live Stream Recorder V370 검사 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+핵심 검사:
+- 실제 사용자 샘플 Frag1/Frag2에서 TIKTIKGF GIF decoder 결과의 SHA-256 및 188-byte TS sync cadence 확인
+- Pillow 없이 동작하는 GIF87a/GIF89a parser와 LZW decoder 단위 검사
+- 일반 GIF 거부, 손상/잘림 데이터 fail-closed 검사
+- FFmpeg가 생성한 TS 조각을 TIKTIKGF GIF로 감싸고 다시 복원한 뒤 copy-only MP4로 재구성하는 통합 검사
+- 최종 MP4의 FFprobe container/stream 검사 및 전체 H.264/AAC A/V decode
+- 원본 GIF/Stage 파일 해시 및 존재 상태 보존 검사
+- V369 complete-stage, V368 HTTP 400/menu, V367 WebRTC, V366 YouTube backoff 회귀
+- PNG/iTXt/TIKTIKPX, HLS engine, Worker/MSE, Edge Bridge 계약 회귀
+- Python/JavaScript syntax, Source Overlay allowlist, ZIP CRC/SHA 및 Draft Release asset 검사
+
+완료 기준:
+- 실제 GIF media carrier의 식별자, 길이, gzip, TS packet framing을 엄격하게 검증해야 합니다.
+- 모든 조각의 exact 1..N coverage와 최종 A/V decode/duration/SHA가 통과해야만 성공입니다.
+- 일반 GIF/손상된 GIF/누락 조각은 완료본으로 승격되지 않아야 합니다.
+- 원본 GIF 및 사용자 Stage 파일은 전후 동일하게 보존되어야 합니다.
+
+실기기 미검증:
+- 사용자가 제공한 두 샘플은 로컬 개발 컨테이너에서 복원 및 디코딩 확인했습니다.
+- GitHub-hosted 전체 회귀는 별도 실행 예정입니다.
+- Windows Edge에서 동일한 soccerfull.net VOD를 다시 녹화한 결과는 아직 확인하지 않았습니다.

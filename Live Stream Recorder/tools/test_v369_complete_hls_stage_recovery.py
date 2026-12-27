@@ -308,8 +308,8 @@ class CompleteStageRecoveryFfmpegIntegrationTests(unittest.TestCase):
 class V369AppWiringTests(unittest.TestCase):
     def test_new_recovery_is_scoped_to_exit_zero_complete_vod_after_native_rejection(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V369"', app)
-        start = app.index('"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V369"')
+        self.assertIn('APP_VERSION = "V370"', app)
+        start = app.index('"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V370"')
         guard_start = app.rfind(
             "                if (\n                    candidate is None",
             0,
@@ -332,8 +332,8 @@ class V369AppWiringTests(unittest.TestCase):
             self.assertIn(marker, guard)
         for marker in (
             "recover_complete_native_hls_vod_from_stage(",
-            '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V369"',
-            '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V369"',
+            '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V370"',
+            '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V370"',
             "source_fragments_deleted=False",
             "reencode=False",
         ):

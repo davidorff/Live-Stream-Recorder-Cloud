@@ -66,6 +66,7 @@ jobs:
               "Live Stream Recorder/tools/test_v368_remove_manual_youtube_recheck.py",
               "Live Stream Recorder/tools/test_v349_hls_vod_filename_sync_contract.py",
               "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v354_worker_source_correlation.py",
               "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
               "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
               "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",

@@ -101,7 +101,7 @@ class VersionTests(unittest.TestCase):
     def test_desktop_and_edge_versions_align_without_cdp(self):
         manifest = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(encoding="utf-8"))
         background = (ROOT / "edge_extension" / "background.js").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V368"', APP)
+        self.assertIn('APP_VERSION = "V369"', APP)
         self.assertEqual(manifest["version"], "0.55.0")
         self.assertEqual(manifest["name"], "LiveStream Recorder Bridge V368")
         self.assertEqual(manifest["action"]["default_title"], "LiveStream Recorder Bridge V368")

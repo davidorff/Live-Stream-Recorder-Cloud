@@ -42,27 +42,15 @@ def _pack_codes_lsb(codes: list[int], code_size: int = 9) -> bytes:
     return bytes(output)
 
 
-def make_tiktikgf_gif(ts_bytes: bytes, width: int = 512) -> bytes:
-    """Build a deterministic, single-frame GIF carrier fixture without Pillow."""
-    compressed = gzip.compress(ts_bytes, mtime=0)
-    stream = TIKTIKGF_MARKER + struct.pack(">I", len(compressed)) + compressed
-    pixels = bytearray()
-    for value in stream:
-        if value == 0xFF:
-            pixels.extend((0xFF, 0x01))
-        elif value == 0x31:
-            pixels.extend((0xFF, 0x02))
-        else:
-            pixels.append(value)
-
+def _make_palette_gif(pixels: bytes, width: int = 512) -> bytes:
+    pixels = bytearray(pixels)
     height = math.ceil(len(pixels) / width)
-    pixels.extend(b"\x00" * (width * height - len(pixels)))
+    pixels.extend(b"\\x00" * (width * height - len(pixels)))
 
     clear_code = 256
     end_code = 257
     codes = []
     for value in pixels:
-        # A clear code per literal keeps this test encoder deliberately simple.
         codes.extend((clear_code, value))
     codes.append(end_code)
     image_data = _pack_codes_lsb(codes, 9)
@@ -77,10 +65,22 @@ def make_tiktikgf_gif(ts_bytes: bytes, width: int = 512) -> bytes:
     palette = b"".join(bytes((value, value, value)) for value in range(256))
     logical_screen = b"GIF89a" + struct.pack("<HHBBB", width, height, 0xF7, 0, 0)
     image_descriptor = b"," + struct.pack("<HHHHB", 0, 0, width, height, 0)
-    return (
-        logical_screen + palette + image_descriptor + b"\x08"
-        + bytes(sub_blocks) + b";"
-    )
+    return logical_screen + palette + image_descriptor + b"\\x08" + bytes(sub_blocks) + b";"
+
+
+def make_tiktikgf_gif(ts_bytes: bytes, width: int = 512) -> bytes:
+    """Build a deterministic, single-frame GIF carrier fixture without Pillow."""
+    compressed = gzip.compress(ts_bytes, mtime=0)
+    stream = TIKTIKGF_MARKER + struct.pack(">I", len(compressed)) + compressed
+    pixels = bytearray()
+    for value in stream:
+        if value == 0xFF:
+            pixels.extend((0xFF, 0x01))
+        elif value == 0x31:
+            pixels.extend((0xFF, 0x02))
+        else:
+            pixels.append(value)
+    return _make_palette_gif(pixels, width=width)
 
 
 def make_test_ts(packet_count: int = 12) -> bytes:
@@ -124,9 +124,7 @@ class TiktikGfDecoderTests(unittest.TestCase):
                 restore_tiktikgf_gif_ts_file(source, destination)
 
     def test_ordinary_gif_is_not_mistaken_for_transport(self):
-        ordinary = make_tiktikgf_gif(make_test_ts(16)).replace(
-            TIKTIKGF_MARKER, b"NOTMEDIA", 1
-        )
+        ordinary = _make_palette_gif(bytes(range(256)) * 16)
         with self.assertRaises(TiktikGifTsError):
             decode_tiktikgf_gif_ts_bytes(ordinary)
 

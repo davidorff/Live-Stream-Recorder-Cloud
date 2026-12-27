@@ -82,22 +82,34 @@ class V354WorkerSourceCorrelationTests(unittest.TestCase):
         self.assertTrue(self.store(url="https://c1.example/resource/a", size=1903888))
         self.assertEqual(self.match(size=1903889)["status"], "none")
 
-    def test_capture_pipeline_carries_input_size_and_stores_safe_source_match(self):
+    def test_capture_pipeline_uses_current_worker_candidate_cache_without_exposing_payloads(self):
         root = PROJECT_ROOT
         app = (root / "app.py").read_text(encoding="utf-8")
         worker = (root / "edge_extension" / "blob_worker_webcrypto_metadata_main.js").read_text(encoding="utf-8")
         bridge = (root / "edge_extension" / "media_observer_bridge.js").read_text(encoding="utf-8")
         background = (root / "edge_extension" / "background.js").read_text(encoding="utf-8")
+        manifest = (root / "edge_extension" / "manifest.json").read_text(encoding="utf-8")
+
+        # V354's original cache matcher remains unit-tested above. The desktop
+        # integration was superseded by V356's bounded response-candidate cache:
+        # exact document/page/frame correlation is evaluated in that cache, while
+        # the app only stores safe metadata and never receives raw Worker payloads.
         self.assertIn("worker_input_bytes", worker)
         self.assertIn("worker_input_bytes:raw.worker_input_bytes", bridge)
         self.assertIn("worker_input_bytes:workerInputBytes", background)
-        self.assertIn("HLS_BROWSER_CONTEXT_CACHE.match_worker_response(", app)
-        self.assertIn('"browser_source_match_v354": browser_source_match_v354', app)
-        self.assertIn('"browser_source_match_v356": browser_source_match_v356', app)
-        self.assertIn('"version": "V356"', app)
+        self.assertIn("workerSourceEvidenceV355", worker)
+        self.assertIn("BROWSER_PLAYER_WORKER_SOURCE_CACHE_V356.store(", app)
+        self.assertIn("worker_source_candidate_stored={worker_source_candidate_stored}", app)
         self.assertIn("worker_input_bytes", app)
         self.assertIn("url_fingerprint", app)
+        self.assertIn("sanitize_worker_source_v355", app)
         self.assertIn("key_bytes_logged=False", app)
+        self.assertIn("body_logged=False", app)
+        self.assertIn('APP_VERSION = "V369"', app)
+        self.assertIn('"version": "0.55.0"', manifest)
+        self.assertIn('"LiveStream Recorder Bridge V368"', manifest)
+        self.assertNotIn("chrome.debugger", app)
+        self.assertNotIn('"debugger"', manifest)
 
 
 if __name__ == "__main__":

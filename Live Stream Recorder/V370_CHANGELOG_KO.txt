@@ -1,0 +1,19 @@
+Live Stream Recorder V370 변경 사항
+
+1. V369의 완전 HLS Fragment Stage 재구성 경로가 GIF89a 조각에서 중단되던 원인을 수정합니다. 실제 사용자 샘플 두 개에서 GIF 팔레트 픽셀 안의 TIKTIKGF 마커, 4바이트 big-endian 길이, gzip 압축 TS 페이로드를 확인했습니다.
+2. Pillow 설치에 의존하지 않는 제한형 GIF87a/GIF89a 단일 프레임 파서를 추가했습니다. GIF block/sub-block 경계, 컬러 테이블, LZW 코드, 이미지 크기, 프레임 및 Trailer를 확인합니다.
+3. TIKTIKGF marker가 정확히 하나일 것, gzip 길이/서명/CRC 및 stream end, zero padding, MPEG-TS 188바이트 패킷 sync cadence를 모두 검사합니다. 일반 GIF는 미디어로 취급하지 않습니다.
+4. GIF를 해독한 TS는 원본 Fragment를 덮어쓰지 않고 별도 private normalized stage에 새 파일로 기록합니다. 이미 TS 또는 기존 PNG carrier인 조각은 해당 형식의 기존 엄격한 검증기에 전달합니다.
+5. 이후에는 기존 exact 1..N inventory, TS PSI/PAT/PMT/PTS/DTS, FFmpeg copy-only remux, 최종 전체 A/V decode, playlist duration 및 SHA-256 검사를 그대로 사용합니다.
+6. 다운로드 원본 GIF, 기존 Stage, 사용자 설정, AppData, Cache, 로그 및 녹화물 삭제/초기화 기능은 추가하지 않았습니다.
+
+이번 실물 샘플에서 확인된 형식:
+- GIF89a / 512px 너비 / 1 frame
+- Palette red-channel + TIKTIKGF byte escape
+- Gzip-compressed MPEG-TS
+- 첫 두 샘플의 복원 TS 각각 4,024,704 bytes 및 4,193,152 bytes
+- 샘플 조각은 H.264 1920x1080 + AAC 48kHz/2ch 디코딩 확인
+
+주의:
+- 위 두 사용자 샘플의 복원 및 A/V 디코딩은 개발 컨테이너에서 확인했습니다.
+- GitHub-hosted 전체 회귀와 Windows Edge 재녹화 검증은 별도 단계이며 CI 성공만으로 실기기 해결을 단정하지 않습니다.

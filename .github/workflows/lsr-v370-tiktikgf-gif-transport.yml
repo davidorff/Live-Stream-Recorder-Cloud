@@ -3,7 +3,7 @@ name: LSR V370 complete HLS fragment-stage recovery and regression preservation
 on:
   push:
     branches:
-      - work/lsr-v370-complete-hls-fragment-stage-recovery-20261227
+      - work/lsr-v370-tiktikgf-gif-transport-20261227
   workflow_dispatch:
 
 permissions:

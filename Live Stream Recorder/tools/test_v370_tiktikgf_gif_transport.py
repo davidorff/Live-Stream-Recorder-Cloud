@@ -45,7 +45,7 @@ def _pack_codes_lsb(codes: list[int], code_size: int = 9) -> bytes:
 def _make_palette_gif(pixels: bytes, width: int = 512) -> bytes:
     pixels = bytearray(pixels)
     height = math.ceil(len(pixels) / width)
-    pixels.extend(b"\\x00" * (width * height - len(pixels)))
+    pixels.extend(b"\x00" * (width * height - len(pixels)))
 
     clear_code = 256
     end_code = 257
@@ -65,7 +65,7 @@ def _make_palette_gif(pixels: bytes, width: int = 512) -> bytes:
     palette = b"".join(bytes((value, value, value)) for value in range(256))
     logical_screen = b"GIF89a" + struct.pack("<HHBBB", width, height, 0xF7, 0, 0)
     image_descriptor = b"," + struct.pack("<HHHHB", 0, 0, width, height, 0)
-    return logical_screen + palette + image_descriptor + b"\\x08" + bytes(sub_blocks) + b";"
+    return logical_screen + palette + image_descriptor + b"\x08" + bytes(sub_blocks) + b";"
 
 
 def make_tiktikgf_gif(ts_bytes: bytes, width: int = 512) -> bytes:

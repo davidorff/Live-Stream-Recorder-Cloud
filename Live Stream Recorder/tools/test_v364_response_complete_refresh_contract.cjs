@@ -9,7 +9,7 @@ const manifest = JSON.parse(read("edge_extension/manifest.json"));
 function ok(value, message) {
   if (!value) throw new Error("V365 retained response-complete refresh contract failed: " + message);
 }
-ok(app.includes('APP_VERSION = "V369"'), "desktop successor version");
+ok(app.includes('APP_VERSION = "V370"'), "desktop successor version");
 ok(context.includes("def touch("), "exact cache touch method exists");
 ok(context.includes('row.get("frame_document_id")') && context.includes('row.get("url_sha256")'), "touch is bound to URL and exact document");
 ok(context.includes('row["last_seen"] = max(current,'), "touch advances freshness without replacing row");

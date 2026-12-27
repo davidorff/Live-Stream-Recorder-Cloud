@@ -441,7 +441,7 @@ jobs:
           release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
           if [ -n "$release_id" ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
-              -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
               -f body="$(cat "$notes")" >/dev/null
           else
             release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \

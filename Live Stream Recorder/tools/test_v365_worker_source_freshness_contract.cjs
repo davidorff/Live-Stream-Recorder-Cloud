@@ -3,7 +3,7 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8"),app=read("app.py"),conte
 const background=read("edge_extension/background.js"),manifest=JSON.parse(read("edge_extension/manifest.json"));
 function ok(v,m){if(!v)throw new Error("V365 contract failed: "+m);}
 const a=context.indexOf("class BrowserPlayerWorkerSourceUrlCacheV363"),b=context.indexOf("\nBROWSER_PLAYER_WORKER_SOURCE_URL_CACHE_V363",a),cache=context.slice(a,b);
-ok(app.includes('APP_VERSION = "V369"'),"desktop version");
+ok(app.includes('APP_VERSION = "V370"'),"desktop version");
 ok(app.includes("max_age_seconds=20.0")&&!app.includes("max_age_seconds=2.0"),"active matcher 20s");
 ok(cache.includes("ttl_seconds=20.0")&&cache.includes("max_age_seconds=20.0"),"cache 20s bounds");
 ok(cache.includes('key[:3] != (tab, frame, document)'),"exact tab/frame/document");

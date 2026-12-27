@@ -135,6 +135,32 @@ class CompleteStageRecoveryContractTests(unittest.TestCase):
         )
         self.assertTrue(output_path.is_file())
 
+    def test_unexplained_missing_ordinal_fails_closed_and_preserves_originals(self):
+        # Provide a first TS-looking fragment, but deliberately omit ordinal 2.
+        # The assembler must reject the unexplained gap before launching FFmpeg.
+        self.ffmpeg.write_bytes(b"stub ffmpeg")
+        self.ffprobe.write_bytes(b"stub ffprobe")
+        first = self.stage / "download.mp4.part-Frag1"
+        packet = bytearray(b"\\x00" * 377)
+        packet[0] = 0x47
+        packet[188] = 0x47
+        packet[376] = 0x47
+        first.write_bytes(packet)
+        first_digest = hashlib.sha256(first.read_bytes()).hexdigest()
+
+        result = output_validation.recover_complete_native_hls_vod_from_stage(
+            self.stage, self.final, self.ffmpeg, self.ffprobe,
+            self.playlist, self.playlist_url,
+            expected_duration_seconds=4.0,
+        )
+
+        self.assertFalse(result["valid"])
+        self.assertIn("mpegts-unrecorded-fragment-gaps:2", result["reason"])
+        self.assertTrue(result["stage_preserved"])
+        self.assertFalse(result["source_fragments_deleted"])
+        self.assertEqual(hashlib.sha256(first.read_bytes()).hexdigest(), first_digest)
+        self.assertFalse(self.final.exists())
+
     def test_validation_failure_keeps_the_reassembled_stage_file(self):
         output_path = self.stage / ".lsr_native_hls_complete_preserved.mp4"
         output_bytes = b"candidate evidence" * 512
@@ -284,21 +310,34 @@ class V369AppWiringTests(unittest.TestCase):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('APP_VERSION = "V369"', app)
         start = app.index('"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V369"')
+        guard_start = app.rfind(
+            "                if (\n                    candidate is None",
+            0,
+            start,
+        )
+        self.assertGreaterEqual(guard_start, 0)
         end = app.index('if candidate is not None:', start)
-        block = app[start:end]
+        guard = app[guard_start:start]
+        body = app[start:end]
+        self.assertIn("if code == 0 and not process_stopped:", app[:guard_start])
         for marker in (
             "candidate is None",
             "allow_404_recovery",
             "png_wrapper_groups == ()",
             "not attempt_is_continuation",
             "selected_expected_duration is not None",
+            "bool(selected_text)",
+            "bool(selected_url_for_duration)",
+        ):
+            self.assertIn(marker, guard)
+        for marker in (
             "recover_complete_native_hls_vod_from_stage(",
             '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V369"',
             '"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V369"',
             "source_fragments_deleted=False",
             "reencode=False",
         ):
-            self.assertIn(marker, block)
+            self.assertIn(marker, body)
 
     def test_recovery_helper_contains_no_network_fetch_or_fragment_skip_path(self):
         helper_source = (

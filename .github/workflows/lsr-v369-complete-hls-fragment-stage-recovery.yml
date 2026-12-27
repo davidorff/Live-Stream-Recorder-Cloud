@@ -430,7 +430,7 @@ jobs:
 
           # Draft release creation can leave the tag ref absent. Create and verify the
           # exact tag before exposing the release assets so canonical URLs are valid.
-          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             git tag "$tag" "$GITHUB_SHA"
             git push origin "refs/tags/$tag"
           fi
@@ -472,7 +472,9 @@ jobs:
           expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
           uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
           test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
+          test "$(printf '%s' "$release_json" | jq -r .tag_name)" = "$tag"
           test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          echo "V369_RELEASE_TAG_NAME_VERIFIED=PASS"
           test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
           test "$uploaded_sha" = "sha256:$expected_sha"
           printf '%s\n' "$release_json" > "$RUNNER_TEMP/v369-release-verification.json"

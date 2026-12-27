@@ -63,6 +63,7 @@ jobs:
               "Live Stream Recorder/vod_hls_gif_ts.py",
               "Live Stream Recorder/vod_hls_output_validation.py",
               "Live Stream Recorder/tools/test_v369_complete_hls_stage_recovery.py",
+              "Live Stream Recorder/tools/test_v368_remove_manual_youtube_recheck.py",
               "Live Stream Recorder/tools/test_v370_tiktikgf_gif_transport.py",
               "Live Stream Recorder/V370_BUILD_INFO.json",
               "Live Stream Recorder/V370_CHANGELOG_KO.txt",

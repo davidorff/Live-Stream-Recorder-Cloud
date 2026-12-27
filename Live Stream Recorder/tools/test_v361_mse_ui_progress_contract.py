@@ -36,14 +36,18 @@ class V361MseUiProgressContractTests(unittest.TestCase):
         self.assertIn("len(matches) == 1", helper)
         self.assertIn("mse_capture_id", helper)
 
-    def test_ui_shows_mse_capture_as_distinct_from_ytdlp_mp4_size(self):
+    def test_v362_ui_does_not_count_or_display_mse_append_as_recording_progress(self):
         start = APP.index("def _row_values(self, url, item):")
         end = APP.index("def refresh_row_values(", start)
         row_values = APP[start:end]
-        self.assertIn("mse_capture_bytes", row_values)
-        self.assertIn("MSE 캡처", row_values)
-        self.assertIn("format_size(mse_capture_bytes)", row_values)
-        self.assertIn("size_text", row_values)
+        self.assertIn(
+            "V362: browser MSE append bytes are not recording progress and are not displayed.",
+            row_values,
+        )
+        self.assertIn("size_text = format_size(size)", row_values)
+        self.assertNotIn("mse_capture_bytes", row_values)
+        self.assertNotIn("MSE 캡처", row_values)
+        self.assertNotIn("format_size(mse_capture_bytes)", row_values)
 
     def test_ytdlp_download_counters_are_not_modified_by_mse_progress_helper(self):
         start = APP.index("def _v361_publish_mse_capture_progress(")

@@ -653,3 +653,148 @@ def recover_complete_png_transport_hls_vod_from_inventory(
             "stage_preserved": True,
             "source_fragments_deleted": False,
         }
+
+
+def recover_complete_native_hls_vod_from_stage(
+    stage_dir,
+    final_path,
+    ffmpeg_path,
+    ffprobe_path,
+    playlist_text,
+    playlist_url,
+    *,
+    expected_duration_seconds=None,
+    timeout_seconds=1800.0,
+    env=None,
+) -> dict:
+    """Reassemble a complete finite-HLS VOD from exact yt-dlp fragment backups.
+
+    This is a guarded second finalization path for an exit-zero yt-dlp run whose
+    nominal MP4 output is rejected by the container/stream validator. It never
+    remuxes an arbitrary aggregate file: the selected finite playlist is parsed,
+    every ordinal 1..N must be present exactly once, TS/fMP4/recognized PNG
+    carriers pass the existing strict assembler, and the resulting MP4 must pass
+    duration, full A/V decode, and SHA-256 checks before it is returned.
+
+    The native yt-dlp output, original numbered fragments, and stage directory
+    are never deleted or modified by this recovery helper.
+    """
+    root = Path(stage_dir)
+    try:
+        if not root.is_dir():
+            raise FileNotFoundError("complete-hls-stage-directory-missing")
+
+        from vod_hls_recovery import parse_media_playlist
+        from vod_hls_partial_merge import assemble_partial_output
+
+        document = parse_media_playlist(
+            str(playlist_text or ""),
+            str(playlist_url or ""),
+        )
+        if not (document.endlist or document.playlist_type_vod):
+            raise ValueError("complete-hls-source-playlist-is-not-finite-vod")
+
+        expected_count = int(document.native_fragment_count)
+        if expected_count < 1:
+            raise ValueError("complete-hls-source-playlist-has-no-native-fragments")
+
+        source_duration = expected_hls_playlist_duration(
+            str(playlist_text or ""),
+            str(playlist_url or ""),
+        )
+        if expected_duration_seconds is None:
+            raise ValueError("complete-hls-source-duration-is-required")
+        supplied_duration = float(expected_duration_seconds)
+        if supplied_duration <= 0:
+            raise ValueError("complete-hls-supplied-duration-invalid")
+        if abs(supplied_duration - source_duration) > 0.01:
+            raise ValueError("complete-hls-selected-playlist-duration-changed")
+
+        # The target is a fresh, private path inside the source stage. The strict
+        # assembler publishes there with O_EXCL/hard-link semantics; it cannot
+        # overwrite the user's final output or any earlier recovery candidate.
+        complete_target = root / (
+            f".lsr_native_hls_complete_{__import__('uuid').uuid4().hex}.mp4"
+        )
+        assembled = assemble_partial_output(
+            root,
+            Path(final_path),
+            Path(ffmpeg_path),
+            Path(ffprobe_path),
+            expected_fragment_count=expected_count,
+            missing_fragments=[],
+            attempts=[],
+            source_playlist_sha256=str(document.sha256),
+            source_fragment_count=expected_count,
+            allow_complete=True,
+            complete_output_path=complete_target,
+        )
+        output_path = Path(assembled.get("output_path") or "")
+        if not output_path.is_file() or output_path.is_symlink():
+            raise ValueError("complete-hls-reassembled-output-missing-or-unsafe")
+        if root.resolve() not in output_path.resolve().parents:
+            raise ValueError("complete-hls-reassembled-output-outside-stage")
+
+        report = validate_complete_mp4(
+            output_path,
+            ffmpeg_path,
+            ffprobe_path,
+            expected_duration_seconds=source_duration,
+            timeout_seconds=timeout_seconds,
+            env=env,
+            source_fragment_coverage=assembled,
+        )
+        if not report.get("valid"):
+            raise ValueError(
+                "complete-hls-final-mp4-validation-failed:"
+                + str(report.get("reason") or "unknown")
+            )
+        output_sha256 = str(assembled.get("output_sha256") or "")
+        if not output_sha256 or report.get("sha256") != output_sha256:
+            raise ValueError("complete-hls-final-mp4-sha256-mismatch")
+
+        return {
+            "valid": True,
+            "status": str(report.get("status") or "complete"),
+            "reason": str(report.get("reason") or "ok"),
+            "output_path": str(output_path),
+            "output_sha256": output_sha256,
+            "validation": report,
+            "source_playlist_sha256": str(document.sha256),
+            "source_fragment_count": expected_count,
+            "media_kind": str(assembled.get("media_kind") or ""),
+            "png_carrier_kinds": sorted({
+                str(item.get("transport_kind") or "")
+                for item in (assembled.get("png_transport_restore_reports") or {}).values()
+                if item.get("transport_kind")
+            }),
+            "tiktikpx_fragment_count": len(
+                assembled.get("png_tiktikpx_restored_fragment_indexes") or []
+            ),
+            "png_transport_restored_in_memory_count": int(
+                assembled.get("png_transport_restored_in_memory_count", 0) or 0
+            ),
+            "png_transport_restored_in_memory_bytes": int(
+                assembled.get("png_transport_restored_in_memory_bytes", 0) or 0
+            ),
+            "joined_source_file_created": bool(
+                assembled.get("joined_source_file_created", False)
+            ),
+            "candidate_published_by_hardlink": bool(
+                assembled.get("candidate_published_by_hardlink", False)
+            ),
+            "derived_temp_files_removed_after_validation": int(
+                assembled.get("derived_temp_files_removed_after_validation", 0) or 0
+            ),
+            "stage_preserved": True,
+            "source_fragments_deleted": False,
+            "reencode": False,
+        }
+    except Exception as exc:
+        return {
+            "valid": False,
+            "reason": f"{type(exc).__name__}:{str(exc)[:420]}",
+            "stage_preserved": True,
+            "source_fragments_deleted": False,
+            "reencode": False,
+        }

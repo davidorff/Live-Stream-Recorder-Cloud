@@ -1,0 +1,30 @@
+{
+  "app_version": "V369",
+  "edge_bridge_version": "V368",
+  "edge_bridge_manifest_version": "0.55.0",
+  "base_branch": "work/lsr-v368-remove-manual-youtube-recheck-20261226",
+  "base_commit": "99ac1790d7843e67012d5192c1a2461fe98906d2",
+  "work_branch": "work/lsr-v369-complete-hls-fragment-stage-recovery-20261227",
+  "purpose": "Recover exit-zero finite HLS VOD output rejected as non-MP4 by reassembling only the exact complete native yt-dlp fragment stage through the existing strict copy-only TS/fMP4/PNG transport assembler.",
+  "scope": [
+    "After native MP4 candidate rejection only, for finite HLS VOD with exact selected media-playlist snapshot and known duration.",
+    "Only when the PNG transport pre-scan found no PNG carrier groups; the existing PNG/TIKTIKPX recovery path remains unchanged.",
+    "Require exact fragment ordinal coverage 1..N, no missing or duplicate ordinals, strict TS/fMP4 checks, full A/V decode, expected playlist duration validation, and SHA-256 equality.",
+    "No network fetch, no credential expansion, no sequence skip, no re-encode, no source fragment deletion."
+  ],
+  "protected_features": [
+    "V367 WebRTC MAIN-world document_start all_frames detection remains byte-identical to V368 source.",
+    "Edge Bridge V368 and manifest 0.55.0 remain unchanged.",
+    "V293 TIKTIKPX PNG-IDAT and V259 PNG-iTXt restore code remains byte-identical.",
+    "V257/V274 strict HLS VOD fragment parser/merge and V321/V322 buffered TS/copy-remux code remains byte-identical.",
+    "V368 initial HTTP 400 context refresh remains intact."
+  ],
+  "validation": {
+    "complete_stage_reassembly": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "ffmpeg_ts_reassembly_integration": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "historical_hls_and_webrtc_regressions": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "source_overlay_zip_crc_sha": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "draft_release_asset_digest": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "windows_real_soccerfull_rerecord": "NOT_TESTED"
+  }
+}

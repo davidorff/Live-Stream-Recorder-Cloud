@@ -1,7 +1,7 @@
 # V243 CI rerun trigger: Bridge V186 inherited regression expectations corrected
 # V243 SoccerFull HLS text-manifest and PNG/iTXt VOD support
 # -*- coding: utf-8 -*-
-"""LiveStream Recorder V366 - evidence TTL restoration baseline; V367 WebRTC MAIN-world integration and diagnostic log diet; V368 manual YouTube refresh menu removal; browser payload capture disabled.
+"""LiveStream Recorder V366 - evidence TTL restoration baseline; V367 WebRTC MAIN-world integration and diagnostic log diet; V368 manual YouTube refresh menu removal; V369 complete HLS fragment-stage recovery; browser payload capture disabled.
 
 Realtime HLS/DASH recording to fragmented MP4 (with safe TS fallback) plus direct finite-media downloads to original containers, capability-aware HLS AAC sample-clock correction and diagnostics, persistent stream list/settings, multi-select UI,
 context menu, external-player playlist addition, date-stamped filenames, stream-URL-based de-duplication,
@@ -91,7 +91,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V368"
+APP_VERSION = "V369"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -33173,6 +33173,121 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             "continuation_candidate_is_not_final_output=True; "
                             "full_stage_fragment_coverage_and_duration_validation_required=True",
                         )
+                if (
+                    candidate is None
+                    and allow_404_recovery
+                    and png_wrapper_groups == ()
+                    and not attempt_is_continuation
+                    and selected_expected_duration is not None
+                    and bool(selected_text)
+                    and bool(selected_url_for_duration)
+                ):
+                    # The PNG carrier scan is intentionally not a general format detector.
+                    # When it finds no PNG wrapper and yt-dlp's exit-zero output is not a
+                    # valid MP4, retry finalization from the exact numbered source fragments.
+                    # The assembler accepts only strict TS/fMP4 or recognized PNG carriers,
+                    # proves exact 1..N coverage, copy-remuxes without re-encoding, and keeps
+                    # every original fragment. Missing/ambiguous data remains fail-closed.
+                    native_validation_reason = str(validation or "native-mp4-candidate-rejected")
+                    native_validation_code = re.sub(
+                        r"[^A-Za-z0-9_.:-]", "_", native_validation_reason
+                    )[:100] or "native-mp4-candidate-rejected"
+                    hls_diag(
+                        "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V369",
+                        original_capture_url,
+                        f"job_id={vod_job_id}; native_mp4_reason={native_validation_code}; "
+                        f"playlist_duration_seconds={selected_expected_duration}; "
+                        "png_transport_groups=0; exact_fragment_inventory_required=True; "
+                        "copy_remux_only=True; reencode=False; source_cleanup=False",
+                    )
+                    try:
+                        from vod_hls_output_validation import (
+                            recover_complete_native_hls_vod_from_stage,
+                        )
+                        stage_recovery = recover_complete_native_hls_vod_from_stage(
+                            stage_dir,
+                            final_path,
+                            FFMPEG,
+                            Path(FFMPEG).with_name(
+                                "ffprobe.exe" if os.name == "nt" else "ffprobe"
+                            ),
+                            selected_text,
+                            selected_url_for_duration,
+                            expected_duration_seconds=selected_expected_duration,
+                            timeout_seconds=validation_timeout,
+                            env=ffmpeg_environment(),
+                        )
+                    except Exception as stage_recovery_exc:
+                        stage_recovery = {
+                            "valid": False,
+                            "reason": (
+                                f"{type(stage_recovery_exc).__name__}:"
+                                f"{str(stage_recovery_exc)[:260]}"
+                            ),
+                            "stage_preserved": True,
+                            "source_fragments_deleted": False,
+                        }
+                    if stage_recovery.get("valid"):
+                        candidate = Path(stage_recovery["output_path"])
+                        validation_report = stage_recovery.get("validation") or {}
+                        validation = (
+                            "complete_fragment_stage_recovery=True; "
+                            f"source_fragments={stage_recovery.get('source_fragment_count')}; "
+                            f"media_kind={stage_recovery.get('media_kind')}; "
+                            f"duration_s={validation_report.get('duration_seconds')}; "
+                            f"duration_status={stage_recovery.get('status')}; "
+                            f"duration_delta_s={validation_report.get('duration_delta_seconds')}; "
+                            f"sha256={stage_recovery.get('output_sha256')}; "
+                            "exact_ordinal_coverage=True; full_av_decode=True; "
+                            "reencode=False; source_fragments_deleted=False"
+                        )
+                        rec["ytdlp_complete_fragment_stage_recovered_v369"] = True
+                        rec["ytdlp_vod_duration_status"] = str(
+                            stage_recovery.get("status") or "complete"
+                        )
+                        rec["ytdlp_vod_duration_validation"] = {
+                            "actual_seconds": validation_report.get("duration_seconds"),
+                            "expected_seconds": validation_report.get("expected_duration_seconds"),
+                            "delta_seconds": validation_report.get("duration_delta_seconds"),
+                            "tolerance_seconds": validation_report.get("duration_tolerance_seconds"),
+                            "reason": str(stage_recovery.get("reason") or "ok")[:220],
+                            "full_av_decode": bool(validation_report.get("full_av_decode")),
+                            "source_fragment_coverage_verified": bool(
+                                validation_report.get("source_fragment_coverage_verified")
+                            ),
+                            "sha256": str(stage_recovery.get("output_sha256") or ""),
+                        }
+                        hls_diag(
+                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_OK_V369",
+                            original_capture_url,
+                            f"job_id={vod_job_id}; output={candidate.name}; "
+                            f"output_bytes={candidate.stat().st_size}; "
+                            f"source_fragments={stage_recovery.get('source_fragment_count')}; "
+                            f"media_kind={stage_recovery.get('media_kind')}; "
+                            f"duration_status={stage_recovery.get('status')}; "
+                            f"duration_seconds={validation_report.get('duration_seconds')}; "
+                            f"sha256={stage_recovery.get('output_sha256')}; "
+                            "full_av_decode=True; exact_ordinal_coverage=True; "
+                            "reencode=False; source_fragments_deleted=False",
+                        )
+                    else:
+                        stage_recovery_reason = re.sub(
+                            r"[^A-Za-z0-9_.:,=-]", "_",
+                            str(stage_recovery.get("reason") or "unknown"),
+                        )[:260]
+                        validation = (
+                            f"native_mp4_validation={native_validation_code};"
+                            f"complete_fragment_stage_recovery_rejected={stage_recovery_reason}"
+                        )
+                        hls_diag(
+                            "YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_REJECTED_V369",
+                            original_capture_url,
+                            f"job_id={vod_job_id}; native_mp4_reason={native_validation_code}; "
+                            f"recovery_reason={stage_recovery_reason}; "
+                            "completed=False; stage_preserved=True; "
+                            "source_fragments_deleted=False; reencode=False",
+                        )
+
                 if candidate is not None:
                     found = candidate
                     rec["ytdlp_validated_stage_sha256"] = (

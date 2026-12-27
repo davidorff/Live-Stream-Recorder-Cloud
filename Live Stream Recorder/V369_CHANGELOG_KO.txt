@@ -1,0 +1,12 @@
+Live Stream Recorder V369 변경 사항
+
+1. yt-dlp가 종료 코드 0을 반환했더라도 최종 download.mp4가 실제 MP4 컨테이너가 아니어서 거부된 경우, 기존 검증된 원본 Fragment를 이용한 두 번째 완성 경로를 추가했습니다.
+2. 기존 PNG/iTXt 및 TIKTIKPX PNG-IDAT 복구 경로는 변경하지 않았습니다. PNG carrier 사전 검사 결과가 0개이고, 선택된 유한 HLS 재생목록 및 원본 길이가 확보된 경우에만 일반 TS/fMP4 Fragment 재구성을 시도합니다.
+3. 기존 assemble_partial_output을 호출해 원본 Fragment의 정확한 1..N 전체 수신, 누락/중복 부재, TS 패킷/PSI/PAT/PMT/PTS/DTS 또는 fMP4 init/moof/tfdt 무결성, copy-only remux를 그대로 적용합니다.
+4. 완성 후보는 기존 전체 A/V 디코딩, 재생시간, 원본 playlist SHA, source-fragment coverage, 출력 SHA-256 검증을 통과해야만 후속 최종 파일 승격으로 전달됩니다.
+5. 새 복구는 네트워크 요청을 만들지 않고, 인증정보를 확장하지 않으며, 조각을 건너뛰거나 합성하지 않고, 재인코딩하지 않습니다. 실패 시 원본 Fragment와 Stage를 보존합니다.
+6. WebRTC Bridge V368 / manifest 0.55.0, MAIN-world document_start all_frames 감지, V367 로그 절감, V366 YouTube 자동 메타데이터 백오프, V368 HLS HTTP 400 문맥 복구는 유지합니다.
+
+실기기 검증:
+- GitHub-hosted CI에서 FFmpeg 합성 TS Fragment의 copy-only 재구성 및 A/V 검증을 확인합니다.
+- 실제 soccerfull.net 방송/페이지의 HTTP 상태, carrier 형태 및 Windows 실녹화 성공은 사용자 PC에서 별도로 확인해야 합니다.

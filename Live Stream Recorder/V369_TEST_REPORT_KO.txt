@@ -1,0 +1,24 @@
+Live Stream Recorder V369 검사 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+핵심 검사:
+- V369 완전 Fragment Stage 재구성 계약 검사
+- GitHub-hosted Ubuntu FFmpeg 합성 HLS TS 조각 copy-remux 통합 검사
+- V243 PNG decoder / V273 manifest refresh / HLS engine 전체 회귀
+- V366 YouTube automatic backoff / V367 WebRTC MAIN-world 감지 및 log-diet
+- V368 메뉴 제거 및 초기 HTTP 400 context retry
+- V332~V365 Edge Bridge / Worker / MSE 회귀
+- Python compile 및 모든 Edge JavaScript syntax
+- Source Overlay allowlist, forbidden runtime/data exclusion, ZIP CRC/SHA-256
+- Draft Release asset digest와 SHA sidecar 일치
+
+완료 기준:
+- 정확한 source fragment 1..N를 입증하지 못하면 새 경로는 완료본을 만들지 않고 fail-closed여야 합니다.
+- TS/fMP4 구조, 전체 A/V decode, playlist duration/identity, output SHA 검증이 통과할 때만 결과를 반환해야 합니다.
+- 검증 실패 시 source fragments와 stage가 보존되어야 합니다.
+- WebRTC MAIN-world script, Bridge, manifest, hls_engine, PNG transport, strict partial-merge modules는 V368 대비 변경되지 않아야 합니다.
+
+실기기 미검증:
+- Windows Edge에서 실제 soccerfull.net 동일 방송을 재녹화하는 작업은 수행하지 않았습니다.
+- GitHub-hosted 합성 미디어 통합 검사는 실제 CDN 및 Windows Edge 실사용 검증을 대체하지 않습니다.

@@ -64,6 +64,13 @@ jobs:
               "Live Stream Recorder/tools/test_v366_evidence_ttl_youtube_backoff.py",
               "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
               "Live Stream Recorder/tools/test_v368_remove_manual_youtube_recheck.py",
+              "Live Stream Recorder/tools/test_v349_hls_vod_filename_sync_contract.py",
+              "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
+              "Live Stream Recorder/tools/test_v356_page_worker_response_correlation.py",
+              "Live Stream Recorder/tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "Live Stream Recorder/tools/test_v358_mse_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v360_mse_deferred_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v361_mse_ui_progress_contract.py",
               "Live Stream Recorder/tools/test_v369_complete_hls_stage_recovery.py",
               "Live Stream Recorder/V369_BUILD_INFO.json",
               "Live Stream Recorder/V369_CHANGELOG_KO.txt",
@@ -161,17 +168,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python tools/test_v349_hls_vod_filename_sync_contract.py
+          python tools/test_v350_direct_range_progress_contract.py
+          python tools/test_v352_detected_start_filename_mse_contract.py
+          python tools/test_v354_worker_source_correlation.py
+          python tools/test_v355_worker_buffer_source_contract.py
           python tools/test_v356_page_worker_response_correlation.py
           python tools/test_v357_failed_ytdlp_stage_preservation.py
           python tools/test_v358_mse_lossless_recovery.py
           python tools/test_v358_mse_recovery_contract.py
           python tools/test_v360_mse_capture_lifecycle.py
+          python tools/test_v360_mse_deferred_recovery_contract.py
           python tools/test_v361_mse_capture_ui_progress.py
+          python tools/test_v361_mse_ui_progress_contract.py
           python tools/test_v363_worker_source_url_cache.py
           python tools/test_v364_response_complete_refresh.py
           python tools/test_v365_worker_source_freshness_window.py
-          python tools/test_v350_direct_range_progress_contract.py
-          python tools/test_v352_detected_start_filename_mse_contract.py
 
       - name: Run inherited Edge Bridge and Worker contract regressions
         working-directory: Live Stream Recorder
@@ -251,13 +263,17 @@ jobs:
               "tools/test_v351_proactive_worker_key_replay_contract.cjs",
               "tools/test_v352_detected_start_filename_mse_contract.py",
               "tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "tools/test_v354_worker_source_correlation.py",
+              "tools/test_v355_worker_buffer_source_contract.py",
               "tools/test_v356_page_worker_response_correlation.py",
               "tools/test_v357_failed_ytdlp_stage_preservation.py",
               "tools/test_v358_mse_lossless_recovery.py",
               "tools/test_v358_mse_recovery_contract.py",
               "tools/test_v360_mse_capture_lifecycle.py",
+              "tools/test_v360_mse_deferred_recovery_contract.py",
               "tools/test_v360_mse_deferred_recovery_contract.cjs",
               "tools/test_v361_mse_capture_ui_progress.py",
+              "tools/test_v361_mse_ui_progress_contract.py",
               "tools/test_v361_mse_ui_progress_contract.cjs",
               "tools/test_v362_worker_source_probe_contract.cjs",
               "tools/test_v363_parent_response_source_probe_contract.cjs",
@@ -312,7 +328,7 @@ jobs:
               "v368_http_400_and_menu_preservation": "PASS",
               "v367_webrtc_main_world_and_log_diet": "PASS",
               "v366_youtube_backoff_and_evidence_ttl": "PASS",
-              "v356_to_v365_hls_worker_mse_and_evidence": "PASS",
+              "v349_to_v365_filename_hls_worker_mse_and_evidence": "PASS",
               "v332_to_v365_edge_bridge_worker_contracts": "PASS",
               "protected_feature_source_baseline": "PASS",
               "source_overlay_allowlist_and_user_data_exclusion": "PASS",
@@ -334,7 +350,7 @@ jobs:
           report += (
               "\nGitHub-hosted 검사: V369 exact-stage recovery, 실제 FFmpeg TS copy-remux 통합, "
               "PNG/TIKTIKPX 및 HLS engine 회귀, V368 초기 HTTP 400, V367 WebRTC, "
-              "V366 YouTube backoff, V332~V365 Edge/Worker/MSE, ZIP CRC/SHA: PASS.\n"
+              "V366 YouTube backoff, V349~V365 HLS/Worker/MSE, ZIP CRC/SHA: PASS.\n"
               "WebRTC MAIN-world bridge/manifest 및 기존 PNG/partial-merge/recovery/HLS engine 소스는 "
               "V368 기준본과 동일합니다.\n"
               "Windows Edge 및 soccerfull.net 동일 VOD 실녹화: NOT TESTED.\n"

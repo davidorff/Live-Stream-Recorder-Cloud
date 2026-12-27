@@ -13,6 +13,11 @@ import re
 import subprocess
 import os
 
+from vod_hls_gif_ts import (
+    GIF_SIGNATURES as _TIKTIKGF_GIF_SIGNATURES,
+    restore_tiktikgf_gif_ts_file,
+)
+
 
 def _hidden_console_kwargs() -> dict:
     """Hide FFprobe/FFmpeg windows during merge, probing and final validation."""
@@ -655,6 +660,100 @@ def recover_complete_png_transport_hls_vod_from_inventory(
         }
 
 
+def _prepare_tiktikgf_gif_fragment_stage(stage_root, expected_fragment_count):
+    """Build an isolated TS/PNG stage when exact numbered inputs include TIKTIKGF GIFs.
+
+    Original yt-dlp backups are read-only evidence and are never renamed,
+    overwritten, truncated or removed. GIF fragments are restored to new TS
+    files; already-supported TS/PNG fragments are hard-linked (or copied only
+    when hard links are unavailable) into the private assembly stage.
+    """
+    import shutil
+    import uuid
+
+    root = Path(stage_root).resolve()
+    pattern = re.compile(r"^download\.[^.]+\.part-Frag(?P<index>[0-9]+)$", re.I)
+    indexed = {}
+    signatures = {}
+    for entry in root.iterdir():
+        if not entry.is_file() or entry.is_symlink():
+            continue
+        match = pattern.fullmatch(entry.name)
+        if not match:
+            continue
+        index = int(match.group("index"))
+        if index < 1:
+            continue
+        if index in indexed:
+            raise ValueError(f"tiktikgf-stage-duplicate-fragment-index:{index}")
+        indexed[index] = entry
+        with entry.open("rb") as source:
+            signatures[index] = source.read(8)
+
+    gif_indexes = [
+        index for index, signature in signatures.items()
+        if signature[:6] in _TIKTIKGF_GIF_SIGNATURES
+    ]
+    if not gif_indexes:
+        return root, 0, 0
+
+    expected = set(range(1, int(expected_fragment_count) + 1))
+    available = set(indexed)
+    if available != expected:
+        missing = sorted(expected - available)
+        unexpected = sorted(available - expected)
+        raise ValueError(
+            "tiktikgf-stage-fragment-inventory-mismatch:"
+            f"missing={','.join(map(str, missing[:80]))};"
+            f"unexpected={','.join(map(str, unexpected[:80]))}"
+        )
+
+    normalized_root = root / f".lsr_tiktikgf_normalized_{uuid.uuid4().hex}"
+    normalized_root.mkdir(parents=False, exist_ok=False)
+    restored_count = 0
+    restored_bytes = 0
+    png_signature = b"\x89PNG\r\n\x1a\n"
+
+    for index in range(1, int(expected_fragment_count) + 1):
+        source_path = indexed[index]
+        destination = normalized_root / source_path.name
+        signature = signatures[index]
+        if signature[:6] in _TIKTIKGF_GIF_SIGNATURES:
+            try:
+                report = restore_tiktikgf_gif_ts_file(source_path, destination)
+            except Exception as exc:
+                raise ValueError(
+                    f"tiktikgf-fragment-{index}-restore-failed:"
+                    f"{type(exc).__name__}:{str(exc)[:160]}"
+                ) from exc
+            restored_count += 1
+            restored_bytes += int(report.get("restored_bytes") or 0)
+            continue
+
+        with source_path.open("rb") as source:
+            head = source.read(188 * 5)
+        is_ts = (
+            len(head) >= 188 * 5
+            and all(head[offset] == 0x47 for offset in range(0, 188 * 5, 188))
+        )
+        is_png = signature.startswith(png_signature)
+        if not is_ts and not is_png:
+            raise ValueError(
+                f"tiktikgf-stage-mixed-fragment-{index}-format-unsupported"
+            )
+        try:
+            os.link(source_path, destination)
+        except OSError:
+            try:
+                shutil.copyfile(source_path, destination)
+            except OSError as exc:
+                raise ValueError(
+                    f"tiktikgf-stage-fragment-{index}-copy-failed:{type(exc).__name__}"
+                ) from exc
+
+    return normalized_root, restored_count, restored_bytes
+
+
 def recover_complete_native_hls_vod_from_stage(
     stage_dir,
     final_path,
@@ -710,14 +809,19 @@ def recover_complete_native_hls_vod_from_stage(
         if abs(supplied_duration - source_duration) > 0.01:
             raise ValueError("complete-hls-selected-playlist-duration-changed")
 
-        # The target is a fresh, private path inside the source stage. The strict
-        # assembler publishes there with O_EXCL/hard-link semantics; it cannot
-        # overwrite the user's final output or any earlier recovery candidate.
-        complete_target = root / (
+        # If the exact native stage contains TIKTIKGF GIF carriers, normalize
+        # those fragments in a separate private stage. The user's original
+        # yt-dlp GIFs and the original stage remain untouched.
+        assembly_root, tiktikgf_gif_count, tiktikgf_restored_bytes = (
+            _prepare_tiktikgf_gif_fragment_stage(root, expected_count)
+        )
+        # The target is a fresh, private path inside the assembly stage. The
+        # strict assembler publishes there with no-overwrite semantics.
+        complete_target = assembly_root / (
             f".lsr_native_hls_complete_{__import__('uuid').uuid4().hex}.mp4"
         )
         assembled = assemble_partial_output(
-            root,
+            assembly_root,
             Path(final_path),
             Path(ffmpeg_path),
             Path(ffprobe_path),
@@ -771,6 +875,11 @@ def recover_complete_native_hls_vod_from_stage(
             "tiktikpx_fragment_count": len(
                 assembled.get("png_tiktikpx_restored_fragment_indexes") or []
             ),
+            "tiktikgf_gif_fragment_count": tiktikgf_gif_count,
+            "tiktikgf_restored_ts_bytes": tiktikgf_restored_bytes,
+            "tiktikgf_normalized_stage_path": (
+                str(assembly_root) if assembly_root != root else ""
+            ),
             "png_transport_restored_in_memory_count": int(
                 assembled.get("png_transport_restored_in_memory_count", 0) or 0
             ),
@@ -794,6 +903,9 @@ def recover_complete_native_hls_vod_from_stage(
         return {
             "valid": False,
             "reason": f"{type(exc).__name__}:{str(exc)[:420]}",
+            "tiktikgf_gif_fragment_count": int(locals().get("tiktikgf_gif_count", 0) or 0),
+            "tiktikgf_restored_ts_bytes": int(locals().get("tiktikgf_restored_bytes", 0) or 0),
+            "tiktikgf_normalized_stage_path": str(locals().get("assembly_root", "")),
             "stage_preserved": True,
             "source_fragments_deleted": False,
             "reencode": False,

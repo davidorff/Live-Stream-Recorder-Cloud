@@ -11,7 +11,7 @@ HELPER = (ROOT / "mse_lossless_recovery.py").read_text(encoding="utf-8")
 
 class V358MseRecoveryContractTests(unittest.TestCase):
     def test_desktop_version_and_recovery_helper_are_integrated(self):
-        self.assertIn('APP_VERSION = "V370"', APP)
+        self.assertIn('APP_VERSION = "V371"', APP)
         self.assertIn("from mse_lossless_recovery import recover_mse_track_payloads_v359", APP)
         self.assertIn("def _v360_write_mse_recovery_snapshot(", APP)
         self.assertIn("recover_mse_track_payloads_v359(", APP)

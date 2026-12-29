@@ -202,7 +202,7 @@ class SourceFlowContractTests(unittest.TestCase):
         cache_update = self.app.index(
             "BROWSER_PLAYER_WORKER_SOURCE_CACHE_V356.store(", route - 20000
         )
-        log_write = self.app.index('hls_diag(\\n                    diagnostic_event', cache_update)
+        log_write = self.app.index("hls_diag(" + chr(10) + "                    diagnostic_event", cache_update)
         reply = self.app.index('self._json_reply(200, {"ok": True})', log_write)
         self.assertLess(cache_update, log_write)
         self.assertIn("worker_source_candidate_stored=", self.app[log_write:reply])

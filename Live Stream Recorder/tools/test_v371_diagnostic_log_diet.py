@@ -202,19 +202,22 @@ class SourceFlowContractTests(unittest.TestCase):
         cache_update = self.app.index(
             "BROWSER_PLAYER_WORKER_SOURCE_CACHE_V356.store(", route - 20000
         )
-        log_write = self.app.index('hls_diag(\n                    diagnostic_event', cache_update)
+        log_write = self.app.index('hls_diag(\\n                    diagnostic_event', cache_update)
+        reply = self.app.index('self._json_reply(200, {"ok": True})', log_write)
         self.assertLess(cache_update, log_write)
-        self.assertIn("worker_source_candidate_stored=", self.app[cache_update:log_write])
+        self.assertIn("worker_source_candidate_stored=", self.app[log_write:reply])
+        self.assertIn("worker_source_url_candidate_stored=", self.app[log_write:reply])
 
     def test_mse_lifecycle_and_status_updates_remain_after_the_log_call(self):
         anchor = self.app.index("stage not in allowed_stages")
-        route = self.app.index('"HLS_MSE_APPEND_METADATA_V337"', anchor)
-        log_call = self.app.index("hls_diag(", route)
-        lifecycle = self.app.index("_V360_MSE_CAPTURE_LIFECYCLE.note(", log_call)
+        log_call = self.app.index("hls_diag(", anchor)
+        event_name = self.app.index('"HLS_MSE_APPEND_METADATA_V337"', log_call)
+        lifecycle = self.app.index("_V360_MSE_CAPTURE_LIFECYCLE.note(", event_name)
         status = self.app.index("_v342_mse_update_append_status(", lifecycle)
-        self.assertLess(log_call, lifecycle)
+        self.assertLess(log_call, event_name)
+        self.assertLess(event_name, lifecycle)
         self.assertLess(lifecycle, status)
-        self.assertIn("if stage in lifecycle_stages:", self.app[log_call:lifecycle])
+        self.assertIn("if stage in lifecycle_stages:", self.app[event_name:lifecycle])
 
     def test_pending_summaries_flush_before_app_exit(self):
         flush = self.app.index("_DIAGNOSTIC_LOG_DIET_V371.flush()")

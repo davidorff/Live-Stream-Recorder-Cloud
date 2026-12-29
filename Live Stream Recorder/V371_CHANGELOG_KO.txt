@@ -1,0 +1,27 @@
+Live Stream Recorder V371 변경 사항
+
+목표:
+실제 36시간 이상 수집한 hls_speed_diagnostic.log에서 반복량이 큰 진단 이벤트만 1분 단위로 요약하여 로그 파일 크기를 줄입니다. 이벤트 발생, 브라우저 전송, 후보 캐시 갱신, MSE 상태 갱신, 감지 및 녹화 동작은 변경하지 않습니다.
+
+요약 대상:
+1. 성공한 SourceBuffer append-start / append-updateend 메타데이터. host/source/buffer/MIME/state별로 묶고 이벤트 수, append sequence 범위, 입력 바이트 합계와 범위, duration 및 buffered 범위를 보존합니다.
+2. 분석 로그에서 확인된 두 가지 비후보 XHR 집합만 요약합니다: ERR_BLOCKED_BY_CLIENT 네트워크 오류와 성공한 application/json 또는 text/html response-complete. Worker source 후보 저장 플래그가 하나라도 True면 원본 로그를 유지합니다.
+3. playing / canplay / loadeddata 플레이어 안정 상태만 요약합니다. waiting / stalled / pause / error / abort 및 기타 상태 전환은 개별 기록합니다.
+4. frame-register-accepted는 process당 identity별 첫 원본 기록을 남기고 반복 등록만 요약합니다.
+5. RAM 저장 버튼 레이아웃 소요시간은 count 및 elapsed/rows 범위로 요약합니다.
+
+보존:
+- 모든 HLS manifest/media 네트워크 이벤트, 미디어 MIME, 4xx/5xx 및 media-specific 오류
+- 모든 Worker source 후보 이벤트 및 browser context/candidate cache 처리
+- MSE error/abort/threw, buffer-created/open/close/change-type 등 생명주기 이벤트
+- HLS timeline gap, audio gap, AV offset shift, HTTP 실패 및 manifest 진단
+- SPEED_SAMPLE 및 기존 5초 YTDLP_PROGRESS 간격
+- V367 기존 privacy/static-resource log diet
+- V368 Edge Bridge 0.55.0, V370 HLS/GIF 복구 기능
+
+기술적 제한:
+- 변경 지점은 app.py의 hls_diag 최종 파일 기록 경계뿐입니다.
+- 1분 경계에서 다음 이벤트가 들어올 때 완료된 집계를 기록하고, 앱 종료 전에 잔여 집계를 모두 기록합니다.
+- 집계 실패 시 원본 로그를 기록하는 fail-open 방식입니다.
+- 원본 URL, query 값, cookie, authorization, key, body 및 MSE/Worker payload는 기록하지 않습니다.
+- 실기기에서 장시간 운용한 로그 감소율은 이번 CI만으로 확정하지 않습니다.

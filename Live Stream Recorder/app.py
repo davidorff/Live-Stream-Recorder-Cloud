@@ -4433,19 +4433,18 @@ def hls_diag(event, stream_url="", detail="", context_url=""):
         if not log_records:
             return
         lines_to_write = [
-            f"{record_event} | " if False else
             f"{record_timestamp} | {record_event} | host={record_host}"
-            f"{url_context if record_event == event_text else ''} | {record_detail}\\n"
+            f"{url_context if record_event == event_text else ''} | {record_detail}\n"
             for record_event, record_detail, record_timestamp, record_host in log_records
         ]
         APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
         with HLS_DIAG_LOCK:
             # Every process run appends to the persistent diagnostic history.
-            with HLS_DIAG_PATH.open("a", encoding="utf-8", newline="\\n") as f:
+            with HLS_DIAG_PATH.open("a", encoding="utf-8", newline="\n") as f:
                 if not _DIAG_V348_COMPACT_SCHEMA_WRITTEN:
                     schema_line = (
                         f"{now_text()} | HLS_DIAGNOSTIC_COMPACT_SCHEMA_V348 | "
-                        f"host=(schema) | {diagnostic_compaction_schema_v348()}\\n"
+                        f"host=(schema) | {diagnostic_compaction_schema_v348()}\n"
                     )
                     f.write(schema_line)
                     _DIAG_V348_COMPACT_SCHEMA_WRITTEN = True

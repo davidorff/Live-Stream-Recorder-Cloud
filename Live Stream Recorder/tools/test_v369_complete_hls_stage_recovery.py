@@ -308,7 +308,7 @@ class CompleteStageRecoveryFfmpegIntegrationTests(unittest.TestCase):
 class V369AppWiringTests(unittest.TestCase):
     def test_new_recovery_is_scoped_to_exit_zero_complete_vod_after_native_rejection(self):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "V370"', app)
+        self.assertIn('APP_VERSION = "V371"', app)
         start = app.index('"YTDLP_COMPLETE_FRAGMENT_STAGE_RECOVERY_START_V370"')
         guard_start = app.rfind(
             "                if (\n                    candidate is None",

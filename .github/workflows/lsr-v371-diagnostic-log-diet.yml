@@ -1,0 +1,503 @@
+name: LSR V371 evidence-preserving diagnostic log diet
+
+on:
+  push:
+    branches:
+      - work/lsr-v371-diagnostic-log-diet-20261229
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v371-diagnostic-log-diet
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout V371 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg for real TS-fragment remux integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 2
+          ffprobe -version | head -n 2
+
+      - name: Verify source scope and protected feature baseline
+        shell: bash
+        env:
+          BASE_SHA: aa73c9e93df0c7112fdf24555daf78cf5f6bb933
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+
+          base = "aa73c9e93df0c7112fdf24555daf78cf5f6bb933"
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", base, "HEAD"], text=True
+          ).splitlines())
+          allowed = {
+              ".github/workflows/lsr-v371-diagnostic-log-diet.yml",
+              "Live Stream Recorder/app.py",
+              "Live Stream Recorder/hls_diagnostic_policy_v371.py",
+              "Live Stream Recorder/tools/test_v367_webrtc_and_log_diet_contract.py",
+              "Live Stream Recorder/tools/test_v371_diagnostic_log_diet.py",
+              "Live Stream Recorder/V371_BUILD_INFO.json",
+              "Live Stream Recorder/V371_CHANGELOG_KO.txt",
+              "Live Stream Recorder/V371_TEST_REPORT_KO.txt",
+              "Live Stream Recorder/V371_PATCH_README_KO.txt",
+          }
+          unexpected = changed - allowed
+          missing = allowed - changed
+          if unexpected or missing:
+              raise SystemExit(
+                  "V371 source-scope mismatch: "
+                  f"unexpected={sorted(unexpected)}; missing={sorted(missing)}"
+              )
+
+          protected = [
+              "Live Stream Recorder/edge_extension/manifest.json",
+              "Live Stream Recorder/edge_extension/background.js",
+              "Live Stream Recorder/edge_extension/webrtc_bridge.js",
+              "Live Stream Recorder/edge_extension/webrtc_page_main.js",
+              "Live Stream Recorder/edge_extension/mse_append_metadata_main.js",
+              "Live Stream Recorder/vod_hls_png_ts.py",
+              "Live Stream Recorder/vod_hls_partial_merge.py",
+              "Live Stream Recorder/vod_hls_recovery.py",
+              "Live Stream Recorder/vod_hls_gif_ts.py",
+              "Live Stream Recorder/vod_hls_output_validation.py",
+              "Live Stream Recorder/hls_engine/engine.py",
+              "Live Stream Recorder/hls_diagnostic_policy_v367.py",
+              "Live Stream Recorder/hls_diagnostic_compaction.py",
+              "Live Stream Recorder/hls_browser_context.py",
+              "Live Stream Recorder/hls_runtime_policy_v366.py",
+              "Live Stream Recorder/mse_capture_lifecycle_v360.py",
+              "Live Stream Recorder/mse_lossless_recovery.py",
+          ]
+          subprocess.run(
+              ["git", "diff", "--exit-code", base, "HEAD", "--", *protected],
+              check=True,
+          )
+          root = Path("Live Stream Recorder")
+          app = (root / "app.py").read_text(encoding="utf-8")
+          manifest = (root / "edge_extension/manifest.json").read_text(encoding="utf-8")
+          main = (root / "edge_extension/webrtc_page_main.js").read_text(encoding="utf-8")
+          bridge = (root / "edge_extension/webrtc_bridge.js").read_text(encoding="utf-8")
+          background = (root / "edge_extension/background.js").read_text(encoding="utf-8")
+          assert 'APP_VERSION = "V371"' in app
+          assert '"world": "MAIN"' in manifest
+          assert '"run_at": "document_start"' in manifest
+          assert '"all_frames": true' in manifest
+          assert "LSR_WEBRTC_BRIDGE_HELLO" in main
+          assert "mainWorldBootConfirmed" in bridge
+          assert 'const HLS_BRIDGE_VERSION = "V368";' in background
+          assert 'const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0";' in background
+          assert '"version": "0.55.0"' in manifest
+          print("V371 changed-file allowlist: PASS")
+          print("V368 WebRTC MAIN-world bridge and manifest protected baseline: PASS")
+          print("V293/V321/V322 strict HLS recovery modules protected baseline: PASS")
+          PY
+
+      - name: Validate Python and JavaScript syntax
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q .
+          for file in edge_extension/*.js; do node --check "$file"; done
+          for file in tools/*.cjs; do node --check "$file"; done
+          python -m json.tool edge_extension/manifest.json >/dev/null
+          echo "V371 Python and JavaScript syntax: PASS"
+
+      - name: Run V370 HLS transport integration and V371 diagnostic log-diet tests
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v369_complete_hls_stage_recovery.py
+          python tools/test_v370_tiktikgf_gif_transport.py
+          python tools/test_v371_diagnostic_log_diet.py
+
+      - name: Run historical HLS engine and PNG parser regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s hls_engine/tests -p 'test_*.py' -v
+          python tools/recover_tiktikpx_stage.py --help >/dev/null
+          echo "Historical HLS engine and V243 PNG parser regressions: PASS"
+
+      - name: Run V368 HTTP 400, V368 menu, V367 WebRTC, and V366 automatic backoff contracts
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v368_remove_manual_youtube_recheck.py
+          python tools/test_v368_hls_initial_http_400_context_retry.py
+          python tools/test_v367_webrtc_and_log_diet_contract.py
+          python tools/test_v366_evidence_ttl_youtube_backoff.py
+          python tools/test_v365_fmp4_overlap_log_diet.py
+          python tools/test_v348_shift_delete_log_diet.py
+          PYTHONPATH=. python tools/test_v263_log_diet.py
+
+      - name: Run inherited HLS, Worker, MSE and evidence regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/test_v349_hls_vod_filename_sync_contract.py
+          python tools/test_v350_direct_range_progress_contract.py
+          python tools/test_v352_detected_start_filename_mse_contract.py
+          python tools/test_v354_worker_source_correlation.py
+          python tools/test_v355_worker_buffer_source_contract.py
+          python tools/test_v356_page_worker_response_correlation.py
+          python tools/test_v357_failed_ytdlp_stage_preservation.py
+          python tools/test_v358_mse_lossless_recovery.py
+          python tools/test_v358_mse_recovery_contract.py
+          python tools/test_v360_mse_capture_lifecycle.py
+          python tools/test_v360_mse_deferred_recovery_contract.py
+          python tools/test_v361_mse_capture_ui_progress.py
+          python tools/test_v361_mse_ui_progress_contract.py
+          python tools/test_v363_worker_source_url_cache.py
+          python tools/test_v364_response_complete_refresh.py
+          python tools/test_v365_worker_source_freshness_window.py
+
+      - name: Run inherited Edge Bridge and Worker contract regressions
+        working-directory: Live Stream Recorder
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in \
+            tools/test_v332_player_trace_frame_identity_contract.cjs \
+            tools/test_v333_player_response_header_trace_contract.cjs \
+            tools/test_v334_webrequest_completion_listener_filter_contract.cjs \
+            tools/test_v335_blob_worker_metadata_contract.cjs \
+            tools/test_v336_blob_worker_webcrypto_metadata_contract.cjs \
+            tools/test_v337_mse_append_metadata_contract.cjs \
+            tools/test_v350_universal_observer_scope_contract.cjs \
+            tools/test_v351_proactive_worker_key_replay_contract.cjs \
+            tools/test_v353_lossless_mse_worker_capture_contract.cjs \
+            tools/test_v362_worker_source_probe_contract.cjs \
+            tools/test_v363_parent_response_source_probe_contract.cjs \
+            tools/test_v364_response_complete_refresh_contract.cjs \
+            tools/test_v365_worker_source_freshness_contract.cjs; do
+            echo "RUN $test"
+            node "$test"
+          done
+
+      - name: Build cumulative V371 Source Overlay and verify exclusions, allowlist, CRC and SHA-256
+        shell: bash
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive_name = "LiveStream-Recorder-V371-Diagnostic-Log-Diet-Source-Overlay.zip"
+          archive = temp / archive_name
+
+          # Include every active root Python module and the full source/asset trees
+          # for the Edge Bridge and native HLS engine to avoid cumulative-overlay gaps.
+          allow = [
+              "V363_PARENT_FRAME_SOURCE_PROBE_BUILD_INFO.json",
+              "V363_PARENT_FRAME_SOURCE_PROBE_CHANGELOG_KO.txt",
+              "V363_PARENT_FRAME_SOURCE_PROBE_TEST_REPORT_KO.txt",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_BUILD_INFO.json",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_CHANGELOG_KO.txt",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_PATCH_README_KO.txt",
+              "V366_EVIDENCE_TTL_YOUTUBE_BACKOFF_TEST_REPORT_KO.txt",
+              "V367_WEBRTC_LOG_DIET_BUILD_INFO.json",
+              "V367_WEBRTC_LOG_DIET_CHANGELOG_KO.txt",
+              "V367_WEBRTC_LOG_DIET_PATCH_README_KO.txt",
+              "V367_WEBRTC_LOG_DIET_TEST_REPORT_KO.txt",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_BUILD_INFO.json",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_CHANGELOG_KO.txt",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_PATCH_README_KO.txt",
+              "V368_YOUTUBE_RECHECK_MENU_REMOVAL_TEST_REPORT_KO.txt",
+              "V370_BUILD_INFO.json",
+              "V370_CHANGELOG_KO.txt",
+              "V370_TEST_REPORT_KO.txt",
+              "V370_PATCH_README_KO.txt",
+              "V371_BUILD_INFO.json",
+              "V371_CHANGELOG_KO.txt",
+              "V371_TEST_REPORT_KO.txt",
+              "V371_PATCH_README_KO.txt",
+              "README_KO.md",
+              "QUICK_USAGE_KO.txt",
+              "LIVE_HLS_AV_TIMELINE_DESIGN_KO.md",
+              "tools/recover_tiktikpx_stage.py",
+              "tools/test_v263_log_diet.py",
+              "tools/test_v348_shift_delete_log_diet.py",
+              "tools/test_v349_hls_vod_filename_sync_contract.py",
+              "tools/test_v350_direct_range_progress_contract.py",
+              "tools/test_v350_universal_observer_scope_contract.cjs",
+              "tools/test_v351_proactive_worker_key_replay_contract.cjs",
+              "tools/test_v352_detected_start_filename_mse_contract.py",
+              "tools/test_v353_lossless_mse_worker_capture_contract.cjs",
+              "tools/test_v354_worker_source_correlation.py",
+              "tools/test_v355_worker_buffer_source_contract.py",
+              "tools/test_v356_page_worker_response_correlation.py",
+              "tools/test_v357_failed_ytdlp_stage_preservation.py",
+              "tools/test_v358_mse_lossless_recovery.py",
+              "tools/test_v358_mse_recovery_contract.py",
+              "tools/test_v360_mse_capture_lifecycle.py",
+              "tools/test_v360_mse_deferred_recovery_contract.py",
+              "tools/test_v361_mse_capture_ui_progress.py",
+              "tools/test_v361_mse_ui_progress_contract.py",
+              "tools/test_v362_worker_source_probe_contract.cjs",
+              "tools/test_v363_parent_response_source_probe_contract.cjs",
+              "tools/test_v363_worker_source_url_cache.py",
+              "tools/test_v364_response_complete_refresh.py",
+              "tools/test_v364_response_complete_refresh_contract.cjs",
+              "tools/test_v365_fmp4_overlap_log_diet.py",
+              "tools/test_v365_worker_source_freshness_contract.cjs",
+              "tools/test_v365_worker_source_freshness_window.py",
+              "tools/test_v366_evidence_ttl_youtube_backoff.py",
+              "tools/test_v367_webrtc_and_log_diet_contract.py",
+              "tools/test_v368_hls_initial_http_400_context_retry.py",
+              "tools/test_v368_remove_manual_youtube_recheck.py",
+              "tools/test_v369_complete_hls_stage_recovery.py",
+              "tools/test_v370_tiktikgf_gif_transport.py",
+              "tools/test_v371_diagnostic_log_diet.py",
+          ]
+          for path in root.glob("*.py"):
+              allow.append(path.name)
+          for dirname in ("edge_extension", "hls_engine"):
+              for path in (root / dirname).rglob("*"):
+                  if path.is_file() and path.suffix.lower() in {
+                      ".py", ".js", ".cjs", ".json", ".html", ".txt",
+                      ".md", ".png", ".svg", ".css"
+                  }:
+                      allow.append(path.relative_to(root).as_posix())
+          allow = sorted(set(allow))
+
+          for relative in allow:
+              if not (root / relative).is_file():
+                  raise SystemExit(f"Missing source overlay file: {relative}")
+
+          forbidden_suffixes = {
+              ".exe", ".dll", ".pyd", ".so", ".mp4", ".mkv", ".ts", ".part", ".ytdl"
+          }
+          for relative in allow:
+              path = Path(relative)
+              if path.suffix.lower() in forbidden_suffixes:
+                  raise SystemExit(f"Forbidden runtime/user media in overlay: {relative}")
+              if any(part.lower() in {
+                  "appdata", "cache", "logs", "recordings", "output"
+              } for part in path.parts):
+                  raise SystemExit(f"Forbidden user-data path in overlay: {relative}")
+
+          info_path = root / "V371_BUILD_INFO.json"
+          info = json.loads(info_path.read_text(encoding="utf-8"))
+          info["source_commit"] = os.environ["GITHUB_SHA"]
+          info["source_branch"] = os.environ["GITHUB_REF_NAME"]
+          info["validation"] = {
+              "python_javascript_syntax": "PASS",
+              "v371_log_write_only_aggregation_unit_tests": "PASS",
+              "v371_candidate_cache_mse_lifecycle_and_recording_flow": "PASS",
+              "v370_gif_hls_transport_and_ffmpeg_integration": "PASS",
+              "historical_hls_engine_png_and_manifest_regressions": "PASS",
+              "v368_http_400_and_menu_preservation": "PASS",
+              "v367_webrtc_main_world_and_network_policy": "PASS",
+              "v366_youtube_backoff_and_evidence_ttl": "PASS",
+              "v349_to_v365_filename_hls_worker_mse_and_evidence": "PASS",
+              "v332_to_v365_edge_bridge_worker_contracts": "PASS",
+              "protected_feature_source_baseline": "PASS",
+              "source_overlay_allowlist_and_user_data_exclusion": "PASS",
+              "source_zip_crc_sha256": "PENDING_RELEASE_ASSET_VERIFICATION",
+              "draft_release_asset_digest": "PENDING_RELEASE_ASSET_VERIFICATION",
+              "windows_edge_runtime_log_reduction": "NOT_TESTED"
+          }
+          info_path.write_text(
+              json.dumps(info, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          report_path = root / "V371_TEST_REPORT_KO.txt"
+          report = report_path.read_text(encoding="utf-8")
+          report = report.replace(
+              "상태: PENDING_GITHUB_HOSTED_ACTIONS",
+              "상태: PASS (GitHub-hosted Actions, ubuntu-24.04; Windows 실기기 미검증)"
+          )
+          report += (
+              "\nGitHub-hosted 검사: V371 log-write-only aggregation, concurrency/privacy/source-flow contracts, "
+              "V370 GIF/HLS/FFmpeg copy-remux integration, V367 WebRTC/network, V368 HTTP 400/menu, "
+              "V366 backoff, V349~V365 HLS/Worker/MSE, HLS engine/PNG 회귀, ZIP CRC/SHA: PASS.\n"
+              "Edge Bridge/manifest 0.55.0, HLS/Worker/MSE payload-capture restrictions 및 V370 source recovery는 보존됐습니다.\n"
+              "Windows Edge 장시간 로그 크기 비교 및 실녹화: NOT TESTED.\n"
+          )
+          report_path.write_text(report, encoding="utf-8")
+
+          with tempfile.TemporaryDirectory(prefix="lsr-v370-overlay-", dir=temp) as work:
+              stage = Path(work) / "Live Stream Recorder"
+              for relative in allow:
+                  destination = stage / relative
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes((root / relative).read_bytes())
+              with zipfile.ZipFile(
+                  archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+              ) as bundle:
+                  for item in sorted(stage.rglob("*")):
+                      if item.is_file():
+                          bundle.write(item, item.relative_to(stage.parent).as_posix())
+
+          expected = {"Live Stream Recorder/" + item for item in allow}
+          with zipfile.ZipFile(archive) as bundle:
+              actual = set(bundle.namelist())
+              if actual != expected:
+                  raise SystemExit(
+                      f"ZIP allowlist mismatch: extra={sorted(actual-expected)} "
+                      f"missing={sorted(expected-actual)}"
+                  )
+              bad = bundle.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC failure: {bad}")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive_name + ".sha256")).write_text(
+              f"{digest}  {archive_name}\n", encoding="ascii"
+          )
+          print("V371_OVERLAY_ZIP_SHA256=" + digest)
+          print("V371_OVERLAY_ZIP_BYTES=" + str(archive.stat().st_size))
+          print("V371_OVERLAY_FILE_COUNT=" + str(len(expected)))
+          PY
+
+      - name: Create or update GitHub Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V371-Complete-HLS-Fragment-Stage-Recovery-Source-Overlay.zip"
+          tag="lsr-v371-diagnostic-log-diet-20261227"
+          title="Live Stream Recorder V371 evidence-preserving diagnostic log diet"
+          notes="$RUNNER_TEMP/v370-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V371 cumulative source overlay, based on the successful V370 source state.
+
+          Evidence-preserving diagnostic log diet:
+          - Aggregate only five measured repetitive event families at the hls_diag disk-write boundary.
+          - Keep all source-candidate network events, HLS/media events, HTTP errors, timeline/gap/offset diagnostics, MSE errors and lifecycle transitions individually.
+          - Keep player waiting/stalled/pause/error/abort and all non-stable player transitions individually.
+          - Preserve event generation, browser delivery, source caches, MSE capture lifecycle/status updates and all recording paths.
+          - Completed one-minute windows are written on the next diagnostic event; pending summaries are flushed before APP_EXIT.
+          - Summary records contain counts, identity/state keys and selected metric ranges, never raw URLs, query values, cookies, authorization, AES keys, bodies or media payloads.
+
+          Regression preservation:
+          - V370 TIKTIKGF GIF HLS restoration, exact fragment-stage checks and copy-only remux remain unchanged.
+          - V367 WebRTC MAIN-world document_start/all_frames detection and V368 Edge Bridge 0.55.0 remain unchanged.
+          - V366 YouTube metadata backoff, V368 initial HTTP 400 context refresh, and prior HLS/Worker/MSE recovery remain included.
+          - No CDP/debugger, no raw MSE/Worker payload capture, no user-data cleanup.
+
+          CI includes the full V370 real FFmpeg TS copy-remux integration and V371 concurrency/privacy/source-flow tests.
+          Windows Edge long-duration log-size and real-recording validation remain untested by CI.
+          EOF
+
+          # Draft release creation can leave the tag ref absent. Create and verify the
+          # exact tag before exposing the release assets so canonical URLs are valid.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
+          test "$tag_commit" = "$GITHUB_SHA"
+          echo "V371_GIT_TAG_REF_AND_TARGET_VERIFIED=PASS"
+
+          # Draft releases use a temporary untagged-* URL slug until publication.
+          # Verify the edit-page and both assets agree on that same slug; do not
+          # mistake GitHub's draft URL for a broken/missing Git tag.
+          expected_page_prefix="https://github.com/$GITHUB_REPOSITORY/releases/tag/"
+          expected_asset_prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/"
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          existing_release="$(printf '%s' "$releases" | jq -c --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last // empty')"
+          release_id="$(printf '%s' "$existing_release" | jq -r '.id // empty')"
+
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true \
+              -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" \
+            --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" \
+            --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          page_url="$(printf '%s' "$release_json" | jq -r '.html_url')"
+          asset_url="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .browser_download_url')"
+          sha_asset_url="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive").sha256" '.assets[] | select(.name == $name) | .browser_download_url')"
+          draft_slug="${page_url#"$expected_page_prefix"}"
+          test "$draft_slug" != "$page_url"
+          test -n "$draft_slug"
+          case "$draft_slug" in */*) exit 1 ;; esac
+          expected_asset_url="$expected_asset_prefix$draft_slug/$(basename "$archive")"
+          expected_sha_asset_url="$expected_asset_prefix$draft_slug/$(basename "$archive").sha256"
+          test "$(printf '%s' "$release_json" | jq -r .draft)" = "true"
+          test "$(printf '%s' "$release_json" | jq -r .tag_name)" = "$tag"
+          test "$asset_url" = "$expected_asset_url"
+          test "$sha_asset_url" = "$expected_sha_asset_url"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          edit_url="https://github.com/$GITHUB_REPOSITORY/releases/edit/$draft_slug"
+          echo "V371_RELEASE_TAG_NAME_VERIFIED=PASS"
+          echo "V371_DRAFT_RELEASE_EDIT_URL_VERIFIED=$edit_url"
+          echo "V371_DRAFT_RELEASE_ASSET_URLS_VERIFIED=PASS"
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          printf '%s\n' "$release_json" > "$RUNNER_TEMP/v370-release-verification.json"
+          echo "V371_DRAFT_RELEASE_ID=$release_id"
+          echo "V371_ASSET_SHA256=$uploaded_sha"
+          echo "V371_DRAFT_RELEASE_CREATED_AND_DIGEST_VERIFIED=PASS"

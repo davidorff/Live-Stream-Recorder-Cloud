@@ -1,0 +1,36 @@
+{
+  "app_version": "V371",
+  "edge_bridge_version": "V368",
+  "edge_bridge_manifest_version": "0.55.0",
+  "base_branch": "work/lsr-v370-tiktikgf-gif-transport-20261227",
+  "base_commit": "aa73c9e93df0c7112fdf24555daf78cf5f6bb933",
+  "work_branch": "work/lsr-v371-diagnostic-log-diet-20261229",
+  "purpose": "Reduce persistent diagnostic log growth by aggregating only measured repetitive event families at the final log-write boundary, without changing event generation, source processing, detection, cache updates, MSE lifecycle, or recording.",
+  "scope": [
+    "Aggregate successful SourceBuffer append-start and append-updateend metadata by one-minute window and stable source/buffer/MIME/state identity; retain counts, sequence bounds, input-byte totals/ranges, duration and buffered ranges.",
+    "Aggregate only the measured non-candidate XHR ERR_BLOCKED_BY_CLIENT errors and successful application/json or text/html response-complete events.",
+    "Aggregate only repeated stable player states playing, canplay, and loadeddata; keep waiting, stalled, pause, error, abort and lifecycle transitions individually.",
+    "Keep the first raw frame-registration record per identity in process memory, and summarize subsequent repeats.",
+    "Aggregate RAM save-button layout timing while retaining counts and elapsed/row ranges.",
+    "Flush completed one-minute windows on the next diagnostic event and flush all remaining summaries before APP_EXIT."
+  ],
+  "protected_features": [
+    "Browser event generation, HTTP delivery and candidate processing are not filtered or throttled.",
+    "Browser context and worker-source candidate caches update before log-only network aggregation.",
+    "MSE lifecycle and append-status updates continue for each accepted event after the diagnostic call.",
+    "HLS media/network events, HTTP errors, timeline/gap/offset diagnostics and MSE lifecycle/errors remain individual logs.",
+    "SPEED_SAMPLE and the existing five-second YTDLP_PROGRESS cadence remain unchanged.",
+    "V367 network policy, V368 Edge Bridge 0.55.0, and V370 GIF/HLS recovery remain unchanged.",
+    "No MSE or Worker raw payload capture, no CDP/debugger, no secret values, and no user-data cleanup."
+  ],
+  "validation": {
+    "python_javascript_syntax": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v371_log_write_only_aggregation_unit_tests": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v371_candidate_cache_mse_lifecycle_and_recording_flow": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v370_gif_hls_transport_and_ffmpeg_integration": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "historical_hls_worker_mse_edge_and_png_regressions": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "source_overlay_allowlist_crc_and_sha256": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "draft_release_asset_digest": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "windows_edge_runtime_log_reduction": "NOT_TESTED"
+  }
+}

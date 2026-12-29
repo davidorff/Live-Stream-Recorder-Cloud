@@ -359,7 +359,7 @@ jobs:
           )
           report_path.write_text(report, encoding="utf-8")
 
-          with tempfile.TemporaryDirectory(prefix="lsr-v370-overlay-", dir=temp) as work:
+          with tempfile.TemporaryDirectory(prefix="lsr-v371-log-diet-", dir=temp) as work:
               stage = Path(work) / "Live Stream Recorder"
               for relative in allow:
                   destination = stage / relative
@@ -400,10 +400,10 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/LiveStream-Recorder-V371-Complete-HLS-Fragment-Stage-Recovery-Source-Overlay.zip"
-          tag="lsr-v371-diagnostic-log-diet-20261227"
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V371-Diagnostic-Log-Diet-Source-Overlay.zip"
+          tag="lsr-v371-diagnostic-log-diet-20261229"
           title="Live Stream Recorder V371 evidence-preserving diagnostic log diet"
-          notes="$RUNNER_TEMP/v370-release-notes.md"
+          notes="$RUNNER_TEMP/v371-log-diet-release-notes.md"
           cat > "$notes" <<'EOF'
           V371 cumulative source overlay, based on the successful V370 source state.
 

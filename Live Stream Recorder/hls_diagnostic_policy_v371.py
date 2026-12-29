@@ -74,8 +74,9 @@ class HlsDiagnosticLogDietV371:
             )
 
         if event == "BROWSER_PLAYER_NETWORK":
-            if self._truth(fields.get("worker_source_candidate_stored")) or self._truth(
-                fields.get("worker_source_url_candidate_stored")
+            if (
+                fields.get("worker_source_candidate_stored", "").lower() != "false"
+                or fields.get("worker_source_url_candidate_stored", "").lower() != "false"
             ):
                 return None
             event_name = fields.get("event", "").lower()

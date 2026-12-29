@@ -10,7 +10,7 @@ APP = (ROOT / "app.py").read_text(encoding="utf-8")
 
 class V360MseDeferredRecoveryContractTests(unittest.TestCase):
     def test_desktop_version_and_lifecycle_tracker_are_wired(self):
-        self.assertIn('APP_VERSION = "V370"', APP)
+        self.assertIn('APP_VERSION = "V371"', APP)
         self.assertIn("from mse_capture_lifecycle_v360 import MseCaptureLifecycleV360", APP)
         self.assertIn("_V360_MSE_CAPTURE_LIFECYCLE = MseCaptureLifecycleV360()", APP)
         self.assertIn("_V360_MSE_CAPTURE_LIFECYCLE.note(", APP)

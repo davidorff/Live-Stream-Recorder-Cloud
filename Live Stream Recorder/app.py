@@ -73,6 +73,7 @@ from hls_diagnostic_compaction import (
     diagnostic_compaction_schema_v348,
 )
 from hls_diagnostic_policy_v367 import BrowserPlayerNetworkLogDietV367
+from hls_diagnostic_policy_v371 import HlsDiagnosticLogDietV371
 from hls_runtime_policy_v366 import (
     EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366,
     EVIDENCE_TTL_SECONDS_V366,
@@ -91,13 +92,14 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V370"
+APP_VERSION = "V371"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
 # This policy changes only diagnostic-file writes. Browser events, caches, detection
 # and recording continue to run for every request.
 _BROWSER_PLAYER_NETWORK_LOG_DIET_V367 = BrowserPlayerNetworkLogDietV367()
+_DIAGNOSTIC_LOG_DIET_V371 = HlsDiagnosticLogDietV371()
 
 def _ytdlp_failed_stage_preservation_reason(
     recorder_state, *, stage_exists, stage_payload_scan_ok, stage_payload_bytes
@@ -4420,19 +4422,34 @@ def hls_diag(event, stream_url="", detail="", context_url=""):
             url_context = " | stream_url=" + sanitize_diagnostic_url(stream_url)
         if context_url and event_text == "START_REQUEST":
             url_context += " | page_or_referer=" + sanitize_diagnostic_url(context_url)
-        line = f"{now_text()} | {event_text} | host={host}{url_context} | {safe_detail}\n"
+        diag_timestamp = now_text()
+        try:
+            log_records = _DIAGNOSTIC_LOG_DIET_V371.process(
+                event_text, safe_detail, diag_timestamp, host=host, epoch=time.time()
+            )
+        except Exception:
+            # Fail open: a diagnostic summarizer failure must keep the original line.
+            log_records = [(event_text, safe_detail, diag_timestamp, host)]
+        if not log_records:
+            return
+        lines_to_write = [
+            f"{record_event} | " if False else
+            f"{record_timestamp} | {record_event} | host={record_host}"
+            f"{url_context if record_event == event_text else ''} | {record_detail}\\n"
+            for record_event, record_detail, record_timestamp, record_host in log_records
+        ]
         APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
         with HLS_DIAG_LOCK:
             # Every process run appends to the persistent diagnostic history.
-            with HLS_DIAG_PATH.open("a", encoding="utf-8", newline="\n") as f:
+            with HLS_DIAG_PATH.open("a", encoding="utf-8", newline="\\n") as f:
                 if not _DIAG_V348_COMPACT_SCHEMA_WRITTEN:
                     schema_line = (
                         f"{now_text()} | HLS_DIAGNOSTIC_COMPACT_SCHEMA_V348 | "
-                        f"host=(schema) | {diagnostic_compaction_schema_v348()}\n"
+                        f"host=(schema) | {diagnostic_compaction_schema_v348()}\\n"
                     )
                     f.write(schema_line)
                     _DIAG_V348_COMPACT_SCHEMA_WRITTEN = True
-                f.write(line)
+                f.writelines(lines_to_write)
     except Exception:
         # Diagnostic I/O must never interfere with a download.
         pass
@@ -45319,6 +45336,12 @@ def main():
             network_log_diet_summary = _BROWSER_PLAYER_NETWORK_LOG_DIET_V367.flush_summary()
             if network_log_diet_summary:
                 hls_diag("BROWSER_PLAYER_NETWORK_LOG_DIET_SUMMARY_V367", "", network_log_diet_summary)
+        except Exception:
+            pass
+        try:
+            # Flush one-minute diagnostic summaries before the final APP_EXIT line.
+            for summary_event, summary_detail, _summary_timestamp, _summary_host in _DIAGNOSTIC_LOG_DIET_V371.flush():
+                hls_diag(summary_event, "", summary_detail)
         except Exception:
             pass
         remaining_non_daemon = [t.name for t in threading.enumerate()

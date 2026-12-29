@@ -7,7 +7,7 @@ const context=read("hls_browser_context.py");
 const background=read("edge_extension/background.js");
 const manifest=JSON.parse(read("edge_extension/manifest.json"));
 function ok(value,message){if(!value)throw new Error("V363 contract failed: "+message);}
-ok(app.includes('APP_VERSION = "V370"'),"desktop version V364");
+ok(app.includes('APP_VERSION = "V371"'),"desktop version V364");
 ok(app.includes("BROWSER_PLAYER_WORKER_SOURCE_URL_CACHE_V363.match"),"app matches transient parent-frame response candidates");
 ok(app.includes('source_version == "V363"'),"V363 candidate requests use the separate validation branch");
 ok(app.includes("HLS_WORKER_SOURCE_V363_CANDIDATE_REJECTED"),"ambiguous or stale candidates are rejected");

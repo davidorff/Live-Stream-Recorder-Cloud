@@ -105,7 +105,7 @@ class V354WorkerSourceCorrelationTests(unittest.TestCase):
         self.assertIn("sanitize_worker_source_v355", app)
         self.assertIn("key_bytes_logged=False", app)
         self.assertIn("body_logged=False", app)
-        self.assertIn('APP_VERSION = "V370"', app)
+        self.assertIn('APP_VERSION = "V371"', app)
         self.assertIn('"version": "0.55.0"', manifest)
         self.assertIn('"LiveStream Recorder Bridge V368"', manifest)
         self.assertNotIn("chrome.debugger", app)

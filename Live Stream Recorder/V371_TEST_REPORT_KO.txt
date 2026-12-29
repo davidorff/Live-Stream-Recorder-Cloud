@@ -1,0 +1,22 @@
+Live Stream Recorder V371 검사 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+검사 항목:
+- V371 집계 정책의 정확한 허용/보존 경계
+- MSE 성공 append 요약의 이벤트 수, sequence 범위, bytes 합계 및 metric 범위
+- MSE 실패/오류/생명주기 및 change-type 개별 기록
+- 네트워크 두 허용 버킷만 집계, source-candidate 및 HLS media MIME 개별 기록
+- player playing/canplay/loadeddata만 집계하고 waiting 등 상태 전환은 개별 기록
+- frame identity 첫 원본 기록 및 반복 등록 요약
+- RAM timing 요약
+- 동시 이벤트 집계 누락 방지, 분 경계, out-of-order 이벤트 fail-open, 종료 flush
+- URL fingerprint 등 민감 문자열이 요약에 유입되지 않는지 검사
+- network candidate cache -> hls_diag -> MSE lifecycle/status 경로 순서 보존
+- V367 WebRTC/network, V368 HTTP 400/menu, V370 TIKTIKGF GIF/FFmpeg 전체 통합
+- 과거 HLS/PNG/Worker/MSE/Edge Bridge 회귀 및 Source Overlay ZIP 무결성
+
+실기기 검증 보류:
+- Windows Edge에서 장시간 실행 후 로그 파일 실제 용량과 이벤트 패턴 비교
+- 기존 실측 6,053,092 bytes 로그와 같은 사용 패턴으로 새 로그를 수집하여 실제 절감률 비교
+- 실제 감지/녹화 안정성은 실기기에서 확인하기 전까지 PASS로 표시하지 않습니다.

@@ -136,7 +136,7 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("cookies_tokens_keys_and_media_payload_logged=False", block)
 
     def test_detection_and_recording_policies_are_retained(self):
-        self.assertIn('APP_VERSION = "V370"', self.app)
+        self.assertIn('APP_VERSION = "V371"', self.app)
         self.assertIn("HLS_MSE_PAYLOAD_CAPTURE_DISABLED_V362", self.app)
         self.assertIn("HLS_WORKER_PAYLOAD_CAPTURE_DISABLED_V362", self.app)
         self.assertIn('pageStatus("offscreen_required"', self.main)

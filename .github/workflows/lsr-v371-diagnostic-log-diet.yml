@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lsr-v371-diagnostic-log-diet
+  group: lsr-v371-diagnostic-log-diet-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:

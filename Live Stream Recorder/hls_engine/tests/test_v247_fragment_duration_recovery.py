@@ -146,7 +146,7 @@ class V247FragmentDurationRecoveryTests(unittest.TestCase):
         patched_moof = _bmff_patch_single_video_sample_duration(first, moof, 1, duration)
         patched = patched_moof + original_mdat
         patched_moof_box, patched_mdat_box = parse_fragment(patched)
-        self.assertEqual(len(patched_moof), len(moof))
+        self.assertEqual(len(patched_moof), moof[2])
         self.assertEqual(trun_data_offset(patched), original_offset)
         self.assertEqual(
             _bmff_fragment_track_timings(patched, patched_moof_box, VIDEO_INIT),

@@ -1,0 +1,105 @@
+name: LSR V373 zero-duration and live-manifest recovery
+
+on:
+  push:
+    branches:
+      - work/lsr-v373-zero-duration-live-manifest-retry-20261231
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v373-validation
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout V373
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 2
+          ffprobe -version | head -n 2
+
+      - name: Run V373 and protected HLS regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "Live Stream Recorder"
+          export PYTHONPATH="$PWD"
+          python -m unittest hls_engine.tests.test_v247_fragment_duration_recovery -v
+          python -m unittest hls_engine.tests.test_v373_live_manifest_retry -v
+          python -m unittest hls_engine.tests.test_v372_manifest_gap_recovery -v
+          python -m unittest hls_engine.tests.test_worker_roundtrip -v
+          python -m unittest hls_engine.tests.test_v294_live_hls_integrity -v
+
+      - name: Build V373 source overlay and integrity manifest
+        shell: bash
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, json, zipfile
+          root = Path("Live Stream Recorder")
+          temp = Path("${{ runner.temp }}")
+          archive = temp / "LiveStream-Recorder-V373-Zero-Duration-Live-Manifest-Recovery-Source-Overlay.zip"
+          allow = [
+              "hls_engine/disk_chain.py",
+              "hls_engine/engine.py",
+              "hls_engine/tests/test_v247_fragment_duration_recovery.py",
+              "hls_engine/tests/test_v373_live_manifest_retry.py",
+              "hls_engine/tests/test_v372_manifest_gap_recovery.py",
+          ]
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for rel in allow:
+                  p = root / rel
+                  if not p.is_file():
+                      raise SystemExit(f"missing overlay file: {rel}")
+                  z.write(p, ("Live Stream Recorder/" + rel).replace("\\", "/"))
+          with zipfile.ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("ZIP CRC check failed")
+              if set(z.namelist()) != {"Live Stream Recorder/" + x for x in allow}:
+                  raise SystemExit("ZIP allowlist mismatch")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n")
+          print("V373_OVERLAY_SHA256=" + digest)
+          print("V373_OVERLAY_BYTES=" + str(archive.stat().st_size))
+          PY
+
+      - name: Create V373 Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V373-Zero-Duration-Live-Manifest-Recovery-Source-Overlay.zip"
+          test -s "$archive"
+          gh release create lsr-v373-zero-duration-live-manifest-retry-20261231 "$archive" "$archive.sha256" \
+            --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Live Stream Recorder V373 zero-duration and live-manifest recovery" \
+            --notes "V373 source overlay based on V372. Repairs a single video sample with explicit zero trun duration only when the next same-track tfdt in the same epoch proves a positive duration. Retries only empty/incomplete LIVE media playlists using bounded force-fresh requests, allowing signed-query rotation but rejecting host/path changes. Existing source audio gaps, A/V timestamps, Worker, RAM ledger, MP4 Writer and V372 manifest-gap recovery are retained. GitHub-hosted regression tests are required. Windows Edge real-broadcast playback remains NOT TESTED until device validation."

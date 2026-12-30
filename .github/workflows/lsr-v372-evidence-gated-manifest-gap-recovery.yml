@@ -63,6 +63,7 @@ jobs:
               "Live Stream Recorder/hls_engine/manifest_gap_recovery.py",
               "Live Stream Recorder/hls_engine/tests/test_v372_manifest_gap_recovery.py",
               "Live Stream Recorder/tools/test_v372_manifest_gap_recovery_contract.py",
+              "Live Stream Recorder/tools/test_v369_complete_hls_stage_recovery.py",
               "Live Stream Recorder/V372_BUILD_INFO.json",
               "Live Stream Recorder/V372_CHANGELOG_KO.txt",
               "Live Stream Recorder/V372_TEST_REPORT_KO.txt",

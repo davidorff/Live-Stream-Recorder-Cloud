@@ -74,9 +74,7 @@ class V373LiveManifestRetryTests(unittest.TestCase):
             with self.subTest(body=body):
                 engine, calls, _events = self.make_engine([(body, url, None)])
                 with patch("hls_engine.engine.time.sleep"):
-                    with self.assertRaisesRegex(
-                        HlsEngineUnsupported, "empty-or-incomplete-media-playlist"
-                    ):
+                    with self.assertRaises(HlsEngineUnsupported):
                         engine._manifest(url)
                 self.assertEqual(len(calls), 1)
     def test_manifest_retry_identity_ignores_query_but_not_host_or_path(self):

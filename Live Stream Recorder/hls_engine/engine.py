@@ -2958,7 +2958,19 @@ class DedicatedHlsTsRecorder:
                 )
                 break
             except HlsEngineUnsupported as exc:
-                if str(exc) != "empty-or-incomplete-media-playlist" or retry_index >= len(retry_delays):
+                playlist_markers = {
+                    line.strip().upper() for line in text.splitlines()
+                    if line.strip()
+                }
+                finite_playlist = (
+                    "#EXT-X-ENDLIST" in playlist_markers
+                    or "#EXT-X-PLAYLIST-TYPE:VOD" in playlist_markers
+                )
+                if (
+                    str(exc) != "empty-or-incomplete-media-playlist"
+                    or finite_playlist
+                    or retry_index >= len(retry_delays)
+                ):
                     raise
                 delay = retry_delays[retry_index]
                 self.log(

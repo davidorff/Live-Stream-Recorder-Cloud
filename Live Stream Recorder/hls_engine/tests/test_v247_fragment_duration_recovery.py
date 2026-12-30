@@ -135,6 +135,36 @@ class V247FragmentDurationRecoveryTests(unittest.TestCase):
 
 
 
+    def test_explicit_zero_video_duration_is_repaired_in_place_from_next_tfdt(self):
+        first = make_video_fragment(1, 180000, explicit_duration=0)
+        moof, mdat = parse_fragment(first)
+        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT)
+        self.assertEqual(missing, {1: 180000})
+        duration = _bmff_exact_video_sample_duration(missing[1], 183600)
+        original_mdat = first[mdat[1]:mdat[4]]
+        original_offset = trun_data_offset(first)
+        patched_moof = _bmff_patch_single_video_sample_duration(first, moof, 1, duration)
+        patched = patched_moof + original_mdat
+        patched_moof_box, patched_mdat_box = parse_fragment(patched)
+        self.assertEqual(len(patched_moof), len(moof))
+        self.assertEqual(trun_data_offset(patched), original_offset)
+        self.assertEqual(
+            _bmff_fragment_track_timings(patched, patched_moof_box, VIDEO_INIT),
+            [{"track_id": 1, "start": 180000, "duration": 3600}],
+        )
+        self.assertEqual(
+            hashlib.sha256(patched[patched_mdat_box[1]:patched_mdat_box[4]]).digest(),
+            hashlib.sha256(original_mdat).digest(),
+        )
+
+    def test_explicit_zero_without_next_tfdt_fails_closed(self):
+        first = make_video_fragment(1, 180000, explicit_duration=0)
+        moof, _mdat = parse_fragment(first)
+        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT)
+        self.assertEqual(missing, {1: 180000})
+        with self.assertRaisesRegex(Exception, "no-next-dts"):
+            _bmff_exact_video_sample_duration(missing[1], None)
+
     def test_live_single_mp4_writer_holds_fragment_until_next_write_tfdt(self):
         first = make_video_fragment(1, 180000, explicit_duration=None)
         following = make_video_fragment(2, 183600, explicit_duration=3600)

@@ -1,0 +1,38 @@
+{
+  "app_version": "V372",
+  "base_version": "V371",
+  "base_branch": "work/lsr-v371-diagnostic-log-diet-20261229",
+  "base_commit": "905c3fa0286f3b9d496d2acbbf66dcaba785dbf3",
+  "work_branch": "work/lsr-v372-evidence-gated-manifest-gap-recovery-20261230",
+  "purpose": "Recover a narrowly bounded unanchored LIVE HLS manifest window only when the previous and current media-manifest identity matches and a currently advertised replacement TS segment is independently validated as muxed H.264/AAC with SPS/PPS, a first-VCL IDR and usable audio/video clocks.",
+  "scope": [
+    "Arm the new recovery path only for manifest-epoch-map-unanchored-window-without-overlap.",
+    "Require the same media-manifest identity (scheme, host, port and path); query-token rotation is allowed, while host/path changes and player source switches are rejected.",
+    "Require a non-ENDLIST LIVE playlist and a missing sequence interval of at most eight segments.",
+    "Probe currently advertised candidates nearest-first, download actual TS bytes, and require muxed AVC/AAC, SPS/PPS, first-VCL IDR, audio samples, and audio/video PTS/DTS.",
+    "Use up to twelve bounded fresh-manifest probes for this exact error; retain the existing four-probe budget for all other error classes.",
+    "Record the missing range explicitly and restart a Worker within the same RAM recording ledger and SingleFmp4OutputWriter.",
+    "Preserve source PTS/DTS; the existing SingleFmp4OutputWriter clock gate rejects backward/overlapping epochs and retains forward gaps without timestamp rewriting.",
+    "Do not fetch historical-only URIs no longer advertised by the current manifest; retain fail-closed protection."
+  ],
+  "protected_features": [
+    "V371 diagnostic log aggregation and final file-write boundary.",
+    "HLS engine engine.py, SingleFmp4OutputWriter single_mp4.py, FFmpeg copy-remux behavior and all prior V257-V371 recovery.",
+    "Browser event delivery, source detection, Worker source caches, MSE lifecycle and recording flow except the narrowly gated RAM epoch restart probe.",
+    "Edge Bridge V368 and manifest 0.55.0.",
+    "No raw MSE/Worker payload capture, no CDP/debugger, no user-data cleanup, and no timestamp rewriting."
+  ],
+  "validation": {
+    "python_javascript_syntax": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v372_manifest_identity_and_gap_policy_tests": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v372_muxed_ts_idr_audio_clock_preflight": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v372_same_single_mp4_writer_source_clock_guard": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v371_diagnostic_log_diet_regression": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "v370_gif_hls_transport_and_ffmpeg_integration": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "historical_hls_worker_mse_edge_and_png_regressions": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "protected_feature_source_baseline": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "source_overlay_allowlist_user_data_exclusion_zip_crc_sha256": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "draft_release_asset_digest": "PENDING_GITHUB_HOSTED_ACTIONS",
+    "windows_edge_runtime_manifest_gap_recovery": "NOT_TESTED"
+  }
+}

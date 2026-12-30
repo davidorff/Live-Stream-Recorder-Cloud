@@ -92,7 +92,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V371"
+APP_VERSION = "V372"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -3087,6 +3087,7 @@ RAM_HLS_EPOCH_RETRY_WINDOW_SECONDS = 600.0
 RAM_HLS_EPOCH_MAX_RESTARTS_PER_WINDOW = 256
 RAM_HLS_EPOCH_MAX_STALLED_RESTARTS = 16
 RAM_HLS_EPOCH_BOUNDARY_PROBE_ATTEMPTS = 4
+RAM_HLS_UNANCHORED_GAP_PROBE_ATTEMPTS = 12
 DISK_HLS_EPOCH_BOUNDARY_PROBE_ATTEMPTS = 4
 
 
@@ -3197,7 +3198,8 @@ def ram_hls_epoch_restart_allowed(*, attempts_in_window, stalled_restarts,
 
 
 def probe_recent_usable_hls_segment(probe, playlist, inspector_factory, candidate_limit=4,
-                                   required_sequence=None, include_payload=False):
+                                   required_sequence=None, include_payload=False,
+                                   require_restart_boundary=False):
     """Find a recent downloadable muxed H.264/AAC TS segment using the parser's URI field."""
     segments = tuple(getattr(playlist, "segments", ()) or ())
     if not segments:
@@ -3243,6 +3245,12 @@ def probe_recent_usable_hls_segment(probe, playlist, inspector_factory, candidat
             failures.append(f"{sequence}:invalid-ts-{type(inspect_exc).__name__}")
             continue
 
+        if require_restart_boundary:
+            from hls_engine.manifest_gap_recovery import is_restartable_muxed_ts_probe
+            if not is_restartable_muxed_ts_probe(ts_probe):
+                failures.append(f"{sequence}:restart-boundary-evidence-incomplete")
+                continue
+
         video_pid = getattr(ts_probe, "video_pid", None)
         audio_pid = getattr(ts_probe, "audio_pid", None)
         if video_pid is not None and audio_pid is not None:
@@ -3250,7 +3258,8 @@ def probe_recent_usable_hls_segment(probe, playlist, inspector_factory, candidat
                 f"manifest_sequence={getattr(playlist, 'media_sequence', 'unknown')}; "
                 f"latest_sequence={latest_sequence}; usable_segment_sequence={sequence}; "
                 f"bytes={len(payload)}; video_pid={video_pid}; audio_pid={audio_pid}; "
-                f"candidates_checked={checked}"
+                f"candidates_checked={checked}; "
+                f"restart_boundary_verified={bool(require_restart_boundary)}"
             )
             manifest_url = str(getattr(probe, "manifest_url", "") or "")
             prefetched = {
@@ -36502,9 +36511,15 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
 
     def _probe_ram_hls_epoch_restart(self, url, stream, preferred_sequence, *,
                                      allow_gap_resume=False, discontinuity_boundary=False,
-                                     allow_unknown_boundary=False):
+                                     allow_unknown_boundary=False,
+                                     allow_unanchored_gap_probe=False,
+                                     expected_manifest_identity=None):
         """Refresh the live manifest and verify a restart boundary without starting another UI job."""
         from hls_engine import DedicatedHlsTsRecorder, MpegTsInspector
+        from hls_engine.manifest_gap_recovery import (
+            manifest_resource_identity,
+            select_unanchored_manifest_gap_candidates,
+        )
 
         refreshed_context = dict(stream or {})
         latest_row = self.stream_copy(url) or {}
@@ -36607,7 +36622,6 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             )
             if playlist.endlist and not initial_vod_start:
                 raise RuntimeError("source-endlist-confirmed")
-            validation_stage = "sequence-boundary"
             initial_latest_start = bool(
                 preferred_sequence is None
                 and allow_unknown_boundary
@@ -36615,45 +36629,151 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 and not discontinuity_boundary
                 and not playlist.endlist
             )
-            if initial_vod_start:
-                # Finite VOD must start at its first advertised sequence. The
-                # latest-segment shortcut is only valid for live sliding windows.
-                decision = {
-                    "ok": True, "sequence": int(playlist.segments[0].sequence),
-                    "allow_forward_gap_resume": False,
-                    "missing_from": None, "missing_through": None,
-                    "source_replaced": bool(source_replaced),
-                }
-                hls_diag(
-                    "RAM_HLS_INITIAL_VOD_FIRST_SEQUENCE_SELECTED", refreshed_url,
-                    f"sequence={int(decision['sequence'])}; "
-                    f"segments={len(playlist.segments)}; endlist=True; "
-                    "selection=first-advertised-sequence; silent_skip=False",
+            current_manifest_identity = manifest_resource_identity(
+                str(playlist.url or refreshed_url)
+            )
+            prefetched_segment = None
+
+            if allow_unanchored_gap_probe:
+                # Arm this path only for the exact epoch-map error. Require the same
+                # media-playlist identity and a currently advertised, validated TS.
+                if source_replaced or switch_candidate:
+                    raise RuntimeError(
+                        "unanchored-gap-recovery-source-replaced-or-switch-pending"
+                    )
+                selection = select_unanchored_manifest_gap_candidates(
+                    preferred_sequence,
+                    playlist.segments,
+                    expected_manifest_identity=expected_manifest_identity,
+                    current_manifest_url=str(playlist.url or refreshed_url),
+                    source_replaced=source_replaced,
+                    endlist=bool(playlist.endlist),
                 )
-            elif initial_latest_start:
-                decision = {
-                    "ok": True, "sequence": None, "allow_forward_gap_resume": False,
-                    "missing_from": None, "missing_through": None,
-                    "source_replaced": False,
-                }
-            else:
+                if not selection.get("ok"):
+                    raise RuntimeError(
+                        "unanchored-gap-candidate-selection-rejected:"
+                        + str(selection.get("reason") or "unknown")[:180]
+                    )
+
+                selected_sequence = None
+                selected_detail = ""
+                selected_prefetched = None
+                candidate_failures = []
+                for candidate_sequence in selection["candidate_sequences"]:
+                    candidate_ok, candidate_detail, candidate_prefetched = (
+                        probe_recent_usable_hls_segment(
+                            probe,
+                            playlist,
+                            MpegTsInspector,
+                            candidate_limit=1,
+                            required_sequence=int(candidate_sequence),
+                            include_payload=True,
+                            require_restart_boundary=True,
+                        )
+                    )
+                    if candidate_ok and candidate_prefetched:
+                        selected_sequence = int(candidate_sequence)
+                        selected_detail = candidate_detail
+                        selected_prefetched = candidate_prefetched
+                        break
+                    candidate_failures.append(
+                        f"{int(candidate_sequence)}:{str(candidate_detail)[:100]}"
+                    )
+
+                if selected_sequence is None or selected_prefetched is None:
+                    raise RuntimeError(
+                        "unanchored-gap-no-idr-clock-validated-ts-candidate:"
+                        + "|".join(candidate_failures)[:220]
+                    )
+
                 decision = select_ram_hls_epoch_boundary(
                     preferred_sequence,
-                    [int(item.sequence) for item in playlist.segments],
-                    source_replaced=source_replaced,
-                    allow_forward_gap_resume=allow_gap_resume,
-                    discontinuity_boundary=discontinuity_boundary,
-                    allow_unknown_boundary=allow_unknown_boundary,
+                    [selected_sequence],
+                    source_replaced=False,
+                    allow_forward_gap_resume=True,
+                    discontinuity_boundary=False,
+                    allow_unknown_boundary=False,
                 )
-            if not decision.get("ok"):
-                raise RuntimeError(str(decision.get("reason") or "no-safe-resume-boundary"))
-            validation_stage = "ts-segment-validation"
-            usable, detail, prefetched_segment = probe_recent_usable_hls_segment(
-                probe, playlist, MpegTsInspector,
-                candidate_limit=4,
-                required_sequence=None if initial_latest_start else int(decision["sequence"]),
-                include_payload=True,
-            )
+                if not decision.get("ok"):
+                    raise RuntimeError(
+                        "unanchored-gap-exact-candidate-boundary-rejected:"
+                        + str(decision.get("reason") or "unknown")[:160]
+                    )
+
+                missing_from = selection.get("missing_from")
+                missing_through = (
+                    selected_sequence - 1
+                    if preferred_sequence is not None
+                    and selected_sequence > int(preferred_sequence)
+                    else None
+                )
+                decision["missing_from"] = missing_from
+                decision["missing_through"] = missing_through
+                # The selected sequence is the exact worker start; do not propagate
+                # a general forward-skip authorization into the HLS engine.
+                decision["allow_forward_gap_resume"] = False
+                decision["verified_unanchored_manifest_gap"] = True
+                decision["manifest_resource_identity"] = list(current_manifest_identity)
+                decision["detail"] = selected_detail
+                prefetched_segment = selected_prefetched
+                hls_diag(
+                    "RAM_HLS_UNANCHORED_MANIFEST_GAP_VALIDATED_V372",
+                    refreshed_url,
+                    f"expected_sequence={preferred_sequence}; "
+                    f"resume_sequence={selected_sequence}; "
+                    f"missing_from={missing_from}; missing_through={missing_through}; "
+                    f"candidate_count={len(selection['candidate_sequences'])}; "
+                    "same_media_manifest_identity=True; source_replaced=False; "
+                    "live_playlist=True; muxed_h264_aac=True; sps_pps=True; "
+                    "first_vcl_idr=True; audio_video_clocks=True; "
+                    "actual_ts_payload_downloaded_and_validated=True; "
+                    "explicit_gap_recorded=True; silent_skip=False; "
+                    "source_pts_dts_mutated=False; existing_writer_clock_gate=True",
+                )
+                usable = True
+                detail = selected_detail
+            else:
+                if initial_vod_start:
+                    # Finite VOD must start at its first advertised sequence. The
+                    # latest-segment shortcut is only valid for live sliding windows.
+                    decision = {
+                        "ok": True, "sequence": int(playlist.segments[0].sequence),
+                        "allow_forward_gap_resume": False,
+                        "missing_from": None, "missing_through": None,
+                        "source_replaced": bool(source_replaced),
+                    }
+                    hls_diag(
+                        "RAM_HLS_INITIAL_VOD_FIRST_SEQUENCE_SELECTED", refreshed_url,
+                        f"sequence={int(decision['sequence'])}; "
+                        f"segments={len(playlist.segments)}; endlist=True; "
+                        "selection=first-advertised-sequence; silent_skip=False",
+                    )
+                elif initial_latest_start:
+                    decision = {
+                        "ok": True, "sequence": None, "allow_forward_gap_resume": False,
+                        "missing_from": None, "missing_through": None,
+                        "source_replaced": False,
+                    }
+                else:
+                    decision = select_ram_hls_epoch_boundary(
+                        preferred_sequence,
+                        [int(item.sequence) for item in playlist.segments],
+                        source_replaced=source_replaced,
+                        allow_forward_gap_resume=allow_gap_resume,
+                        discontinuity_boundary=discontinuity_boundary,
+                        allow_unknown_boundary=allow_unknown_boundary,
+                    )
+                if not decision.get("ok"):
+                    raise RuntimeError(str(decision.get("reason") or "no-safe-resume-boundary"))
+                validation_stage = "ts-segment-validation"
+                usable, detail, prefetched_segment = probe_recent_usable_hls_segment(
+                    probe, playlist, MpegTsInspector,
+                    candidate_limit=4,
+                    required_sequence=None if initial_latest_start else int(decision["sequence"]),
+                    include_payload=True,
+                )
+                decision["manifest_resource_identity"] = list(current_manifest_identity)
+
             if not usable:
                 raise RuntimeError(detail or "resume-boundary-segment-unusable")
             if initial_latest_start:
@@ -36715,6 +36835,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
         start_sequence = rec.get("hls_start_sequence")
         prefetched_segment = None
         allow_gap_resume = bool(rec.get("hls_gap_resume_authorized"))
+        allow_unanchored_gap_probe = False
         attempts_in_window = 0
         window_started = time.monotonic()
         last_failure_key = None
@@ -36784,6 +36905,9 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             start_sequence = int(initial_decision["sequence"])
             prefetched_segment = initial_decision.get("prefetched_segment")
             allow_gap_resume = bool(initial_decision.get("allow_forward_gap_resume"))
+            rec["hls_manifest_resource_identity"] = initial_decision.get(
+                "manifest_resource_identity"
+            )
             rec["stream"] = dict(current_stream)
             rec["hls_start_sequence"] = start_sequence
             rec["hls_gap_resume_authorized"] = allow_gap_resume
@@ -36976,6 +37100,20 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 failure_kind = "network"
             except HlsEngineStreamIncomplete as exc:
                 recovery_error = f"{type(exc).__name__}: {safe_hls_error_summary(exc, 240)}"
+                allow_unanchored_gap_probe = (
+                    "manifest-epoch-map-unanchored-window-without-overlap" in str(exc)
+                )
+                if allow_unanchored_gap_probe:
+                    hls_diag(
+                        "RAM_HLS_UNANCHORED_MANIFEST_GAP_RECOVERY_ARMED_V372",
+                        current_url,
+                        "reason=manifest-epoch-map-unanchored-window-without-overlap; "
+                        "retry_budget=12; max_missing_sequences=8; "
+                        "same_media_manifest_identity_required=True; "
+                        "current_manifest_advertisement_required=True; "
+                        "muxed_ts_idr_and_clocks_required=True; "
+                        "silent_skip=False; prior_ram_epochs_preserved=True",
+                    )
                 resume = getattr(exc, "resume_sequence", None)
                 boundary = getattr(exc, "sequence", None)
                 if resume is not None:
@@ -37036,8 +37174,18 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
             # Re-read the latest manifest instead of waiting for a separate recorder
             # registration/start/stop cycle. A rolled-off boundary can advance only
             # with an explicit gap authorization and a recorded missing sequence range.
-            for probe_attempt in range(RAM_HLS_EPOCH_BOUNDARY_PROBE_ATTEMPTS):
-                if rec["stop_event"].wait(min(2.0, 0.5 * (probe_attempt + 1))):
+            probe_attempt_limit = (
+                RAM_HLS_UNANCHORED_GAP_PROBE_ATTEMPTS
+                if allow_unanchored_gap_probe
+                else RAM_HLS_EPOCH_BOUNDARY_PROBE_ATTEMPTS
+            )
+            for probe_attempt in range(probe_attempt_limit):
+                probe_wait = (
+                    min(4.0, 0.5 * (probe_attempt + 1))
+                    if allow_unanchored_gap_probe
+                    else min(2.0, 0.5 * (probe_attempt + 1))
+                )
+                if rec["stop_event"].wait(probe_wait):
                     break
                 try:
                     decision = self._probe_ram_hls_epoch_restart(
@@ -37045,6 +37193,8 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                         allow_gap_resume=allow_gap_resume,
                         discontinuity_boundary=discontinuity_boundary,
                         allow_unknown_boundary=not bool(rec.get("ram_hls_chain_parent_id")),
+                        allow_unanchored_gap_probe=allow_unanchored_gap_probe,
+                        expected_manifest_identity=rec.get("hls_manifest_resource_identity"),
                     )
                     break
                 except Exception as probe_exc:
@@ -37053,8 +37203,10 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                     hls_diag(
                         "RAM_HLS_EPOCH_RESTART_PROBE_RETRY",
                         current_url,
-                        f"attempt={recovery_count}; probe={probe_attempt + 1}/{RAM_HLS_EPOCH_BOUNDARY_PROBE_ATTEMPTS}; "
-                        f"reason={probe_reason}; previous_ram_epochs_preserved=True",
+                        f"attempt={recovery_count}; probe={probe_attempt + 1}/{probe_attempt_limit}; "
+                        f"reason={probe_reason}; "
+                        f"unanchored_gap_probe={allow_unanchored_gap_probe}; "
+                        "previous_ram_epochs_preserved=True",
                     )
             if rec["stop_event"].is_set():
                 break
@@ -37090,6 +37242,21 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 )
             current_stream = dict(decision["stream"])
             current_url = str(decision["url"])
+            rec["hls_manifest_resource_identity"] = decision.get(
+                "manifest_resource_identity"
+            )
+            if decision.get("verified_unanchored_manifest_gap"):
+                allow_unanchored_gap_probe = False
+                hls_diag(
+                    "RAM_HLS_UNANCHORED_MANIFEST_GAP_COMMITTED_V372",
+                    current_url,
+                    f"resume_sequence={next_sequence}; "
+                    f"missing_from={gap_start}; missing_through={gap_end}; "
+                    "new_worker_started_only_after_ts_validation=True; "
+                    "same_ram_writer_and_ledger=True; "
+                    "writer_source_clock_overlap_gate_preserved=True; "
+                    "source_pts_dts_mutated=False; silent_skip=False",
+                )
             start_sequence = next_sequence
             prefetched_segment = decision.get("prefetched_segment")
             allow_gap_resume = bool(decision.get("allow_forward_gap_resume"))
@@ -37102,6 +37269,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                 f"recording_id={str(rec.get('ram_hls_chain_parent_id') or '')[:8]}; "
                 f"epoch={recovery_count + 1}; sequence={start_sequence}; "
                 f"allow_forward_gap_resume={allow_gap_resume}; "
+                f"verified_unanchored_gap={bool(decision.get('verified_unanchored_manifest_gap'))}; "
                 "same_ram_recorder=True; same_ram_ledger=True; new_remux_worker=True; "
                 "ffmpeg_fallback=False; reencode=False; source_pts_dts_unchanged=True",
             )

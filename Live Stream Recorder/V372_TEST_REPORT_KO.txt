@@ -1,0 +1,21 @@
+Live Stream Recorder V372 검사 보고서
+
+상태: PENDING_GITHUB_HOSTED_ACTIONS
+
+검사 항목:
+- 미디어 Manifest identity의 query token 회전 허용 및 host/path 변경 차단
+- source switch, ENDLIST, identity 미확인, sequence 중복/역순 차단
+- 최대 8 Sequence 누락 경계 및 최근 후보 우선 선택
+- 현재 Manifest에 광고된 URI만 대상인지 확인
+- 실제 TS 검증에서 muxed H.264/AAC, SPS/PPS, 첫 VCL IDR, audio samples, audio/video PTS/DTS 필수 확인
+- V372 신규 경로는 정확한 unanchored Epoch 매핑 오류에만 작동
+- 해당 오류의 재시도 12회 상한 및 다른 오류의 기존 4회 정책 보존
+- 명시적 누락 구간 기록, 동일 RAM writer/ledger 사용 및 source PTS/DTS 변경 금지
+- V371 로그 집계, V370 GIF/HLS/FFmpeg, 과거 HLS/Worker/MSE/Edge Bridge 회귀
+- HLS engine.py 및 single_mp4.py 보호 기준선 변경 없음
+- Source Overlay allowlist, 사용자 데이터 제외, ZIP CRC/SHA-256 및 Draft Release 자산 검증
+
+실기기 검증 보류:
+- Windows Edge에서 실제 LIVE Manifest window 이동 후 V372 재연결 성공 여부
+- 연속된 실방송 녹화 및 resulting MP4 재생/타임라인 검사
+- 위 실기기 검증 전까지 실제 방송 복구 PASS로 표시하지 않습니다.

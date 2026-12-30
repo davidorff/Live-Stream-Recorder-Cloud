@@ -1,0 +1,30 @@
+Live Stream Recorder V372 변경 사항
+
+목표:
+V371을 기준으로 HLS Manifest의 Discontinuity/Epoch 매핑이 겹치는 구간 없이 앞으로 이동했을 때, 안전한 증거가 있는 경우에만 RAM 녹화를 재개합니다.
+
+적용 조건:
+1. 오직 manifest-epoch-map-unanchored-window-without-overlap 오류에만 신규 복구 경로를 적용합니다.
+2. 이전에 검증한 미디어 Manifest와 현재 Manifest의 scheme/host/port/path가 같아야 합니다. query token 회전은 허용하지만 host/path 변경과 Player source switch는 허용하지 않습니다.
+3. ENDLIST가 없는 LIVE Manifest만 대상입니다.
+4. 누락 구간은 최대 8개 Sequence까지이며, 현재 Manifest가 실제로 광고하는 후보만 검사합니다.
+5. 가장 가까운 후보부터 실제 TS를 다운로드하고 H.264/AAC PID, SPS/PPS, 첫 VCL IDR, 오디오 샘플 및 Audio/Video PTS/DTS를 검증합니다.
+6. 정확히 검증된 후보 Sequence에서만 새 Worker를 시작합니다. 누락 Sequence 범위는 진단 이벤트에 명시합니다.
+7. 해당 오류에 한해 새 Manifest 확인을 최대 12회까지 제한적으로 재시도합니다. 다른 오류는 기존 4회 정책을 유지합니다.
+
+시간축 및 데이터 보호:
+- 기존 RAM ledger와 SingleFmp4OutputWriter를 계속 사용합니다.
+- source PTS/DTS를 변경하거나 재기준화하지 않습니다.
+- 기존 Writer의 새 Epoch clock gate가 timestamp 역행/중첩을 거부하고, 양의 시간 공백은 그대로 보존합니다.
+- 이전 Manifest에만 존재하고 현재 Manifest가 더 이상 광고하지 않는 historical-only URI는 요청하지 않습니다. 해당 URI만으로는 원본 서버가 아직 제공하는지 증명할 수 없으므로 fail-closed 정책을 유지합니다.
+- 누락 구간 또는 TS 경계를 증명하지 못하면 과거 RAM 데이터를 보존하고 부분 녹화로 종료합니다.
+
+보존:
+- V371 진단 로그 집계 기능
+- V370 GIF/HLS 복구 및 FFmpeg copy-remux
+- V257~V370 HLS, Worker, MSE, Edge Bridge 및 기존 회귀 기능
+- Edge Bridge V368 / manifest 0.55.0
+- CDP/debugger 미사용, 원본 Payload 캡처 추가 없음, 사용자 데이터 삭제 없음
+
+실기기 검증:
+GitHub Cloud 회귀 검증과 별도로 Windows Edge에서 실제 LIVE Manifest 이동/재연결 및 장시간 녹화를 확인해야 합니다.

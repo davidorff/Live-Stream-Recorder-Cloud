@@ -96,6 +96,7 @@ jobs:
               "hls_engine/tests/test_v247_fragment_duration_recovery.py",
               "hls_engine/tests/test_v373_live_manifest_retry.py",
               "hls_engine/tests/test_v372_manifest_gap_recovery.py",
+              "hls_engine/tests/test_worker_roundtrip.py",
               "V373_CHANGELOG_KO.txt",
               "V373_TEST_REPORT_KO.txt",
           ]

@@ -59,6 +59,11 @@ VIDEO_INIT = {
     "trex": {1: {"description_index": 1, "duration": 0, "size": 0, "flags": 0}},
 }
 
+VIDEO_INIT_POSITIVE_DEFAULT = {
+    "tracks": {1: {"handler": "vide", "timescale": 90000}},
+    "trex": {1: {"description_index": 1, "duration": 3600, "size": 0, "flags": 0}},
+}
+
 
 def parse_fragment(fragment: bytes):
     top = list(_bmff_boxes(fragment, 0, len(fragment)))
@@ -138,7 +143,7 @@ class V247FragmentDurationRecoveryTests(unittest.TestCase):
     def test_explicit_zero_video_duration_is_repaired_in_place_from_next_tfdt(self):
         first = make_video_fragment(1, 180000, explicit_duration=0)
         moof, mdat = parse_fragment(first)
-        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT)
+        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT_POSITIVE_DEFAULT)
         self.assertEqual(missing, {1: 180000})
         duration = _bmff_exact_video_sample_duration(missing[1], 183600)
         original_mdat = first[mdat[1]:mdat[4]]
@@ -149,7 +154,7 @@ class V247FragmentDurationRecoveryTests(unittest.TestCase):
         self.assertEqual(len(patched_moof), moof[2])
         self.assertEqual(trun_data_offset(patched), original_offset)
         self.assertEqual(
-            _bmff_fragment_track_timings(patched, patched_moof_box, VIDEO_INIT),
+            _bmff_fragment_track_timings(patched, patched_moof_box, VIDEO_INIT_POSITIVE_DEFAULT),
             [{"track_id": 1, "start": 180000, "duration": 3600}],
         )
         self.assertEqual(
@@ -160,7 +165,7 @@ class V247FragmentDurationRecoveryTests(unittest.TestCase):
     def test_explicit_zero_without_next_tfdt_fails_closed(self):
         first = make_video_fragment(1, 180000, explicit_duration=0)
         moof, _mdat = parse_fragment(first)
-        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT)
+        missing = _bmff_fragment_missing_single_video_duration(first, moof, VIDEO_INIT_POSITIVE_DEFAULT)
         self.assertEqual(missing, {1: 180000})
         with self.assertRaisesRegex(Exception, "no-next-dts"):
             _bmff_exact_video_sample_duration(missing[1], None)

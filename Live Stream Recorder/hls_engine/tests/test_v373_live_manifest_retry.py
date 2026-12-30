@@ -67,8 +67,8 @@ class V373LiveManifestRetryTests(unittest.TestCase):
     def test_empty_endlist_or_vod_manifest_is_not_retried_as_live(self):
         url = "https://cdn.example/live/index.m3u8"
         finite_bodies = (
-            b"#EXTM3U\\n#EXT-X-TARGETDURATION:2\\n#EXT-X-ENDLIST\\n",
-            b"#EXTM3U\\n#EXT-X-TARGETDURATION:2\\n#EXT-X-PLAYLIST-TYPE:VOD\\n",
+            b"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-ENDLIST\n",
+            b"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-PLAYLIST-TYPE:VOD\n",
         )
         for body in finite_bodies:
             with self.subTest(body=body):

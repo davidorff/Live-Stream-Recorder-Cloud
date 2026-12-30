@@ -583,7 +583,18 @@ def _bmff_fragment_missing_single_video_duration(data, moof, part_init):
                 raise _Fmp4EpochIncompatible("truncated-trun")
             flags = int.from_bytes(payload[1:4], "big")
             sample_count = _bmff_u32(payload, 4)
-            if not (flags & 0x000100):
+            cursor = 8
+            if flags & 0x000001:
+                cursor += 4
+            if flags & 0x000004:
+                cursor += 4
+            if flags & 0x000100:
+                if sample_count == 1:
+                    if cursor + 4 > len(payload):
+                        raise _Fmp4EpochIncompatible("truncated-trun-sample-duration")
+                    if _bmff_u32(payload, cursor) == 0:
+                        missing_runs.append(sample_count)
+            else:
                 missing_runs.append(sample_count)
         if not missing_runs:
             continue
@@ -637,20 +648,24 @@ def _bmff_patch_single_video_sample_duration(data, moof, track_id, duration):
             if len(payload) < 8 or _bmff_u32(payload, 4) != 1:
                 raise _Fmp4EpochIncompatible("inferred-video-trun-is-not-one-sample")
             flags = int.from_bytes(payload[1:4], "big")
-            if flags & 0x000100:
-                raise _Fmp4EpochIncompatible("video-trun-duration-already-present")
             cursor = 8
             if flags & 0x000001:
                 cursor += 4
             if flags & 0x000004:
                 cursor += 4
-            if cursor > len(payload):
-                raise _Fmp4EpochIncompatible("truncated-video-trun-before-duration-insertion")
-            payload[cursor:cursor] = struct.pack(">I", duration)
-            flags |= 0x000100
-            payload[1:4] = flags.to_bytes(3, "big")
+            if flags & 0x000100:
+                if cursor + 4 > len(payload) or _bmff_u32(payload, cursor) != 0:
+                    raise _Fmp4EpochIncompatible("video-trun-explicit-duration-not-zero")
+                # Replace the explicit zero in place; keep data_offset and box size.
+                payload[cursor:cursor + 4] = struct.pack(">I", duration)
+            else:
+                if cursor > len(payload):
+                    raise _Fmp4EpochIncompatible("truncated-video-trun-before-duration-insertion")
+                payload[cursor:cursor] = struct.pack(">I", duration)
+                flags |= 0x000100
+                payload[1:4] = flags.to_bytes(3, "big")
+                growth += 4
             traf_children.append(_bmff_make_box("trun", payload))
-            growth += 4
             found_track = True
         rewritten_children.append(_bmff_make_box("traf", b"".join(traf_children)))
 

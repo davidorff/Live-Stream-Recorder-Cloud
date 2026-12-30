@@ -75,19 +75,19 @@ jobs:
           temp = Path("${{ runner.temp }}")
           archive = temp / "LiveStream-Recorder-V373-Zero-Duration-Live-Manifest-Recovery-Source-Overlay.zip"
           report = (
-              "Live Stream Recorder V373 Cloud Test Report\\n"
-              "============================================\\n\\n"
-              f"GitHub Actions run: {os.environ.get('GITHUB_RUN_NUMBER', 'unknown')}\\n"
-              f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}\\n"
-              "GitHub-hosted regression suite: PASS\\n"
-              "- V247 fMP4 duration recovery: 10 tests PASS\\n"
-              "- V373 zero-duration and LIVE Manifest retry: 4 tests PASS\\n"
-              "- V372 Manifest gap recovery: 13 tests PASS\\n"
+              "Live Stream Recorder V373 Cloud Test Report\n"
+              "============================================\n\n"
+              f"GitHub Actions run: {os.environ.get('GITHUB_RUN_NUMBER', 'unknown')}\n"
+              f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}\n"
+              "GitHub-hosted regression suite: PASS\n"
+              "- V247 fMP4 duration recovery: 10 tests PASS\n"
+              "- V373 zero-duration and LIVE Manifest retry: 4 tests PASS\n"
+              "- V372 Manifest gap recovery: 13 tests PASS\n"
               "- Deno/mux.js Worker integration: PASS (reject protocol, 48 kHz, 44.1 kHz, "
               "video-only/AAC-gap preservation, SPS-change merge, resolution-change merge, "
-              "same-worker HLS discontinuity)\\n"
-              "- V294 LIVE HLS integrity: 22 tests PASS\\n\\n"
-              "Windows Edge real-broadcast recording and MP4 playback: NOT TESTED.\\n"
+              "same-worker HLS discontinuity)\n"
+              "- V294 LIVE HLS integrity: 22 tests PASS\n\n"
+              "Windows Edge real-broadcast recording and MP4 playback: NOT TESTED.\n"
           )
           (root / "V373_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
           allow = [

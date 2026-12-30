@@ -450,7 +450,7 @@ jobs:
 
           GitHub-hosted regression tests and overlay integrity run in CI.
           Windows Edge real-broadcast recovery and MP4 playback remain NOT TESTED until device validation.
-          EOFOF
+          EOF
 
           # Draft release creation can leave the tag ref absent. Create and verify the
           # exact tag before exposing the release assets so canonical URLs are valid.
@@ -461,7 +461,7 @@ jobs:
           git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
           tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
           test "$tag_commit" = "$GITHUB_SHA"
-          echo "V371_GIT_TAG_REF_AND_TARGET_VERIFIED=PASS"
+          echo "V372_GIT_TAG_REF_AND_TARGET_VERIFIED=PASS"
 
           # Draft releases use a temporary untagged-* URL slug until publication.
           # Verify the edit-page and both assets agree on that same slug; do not

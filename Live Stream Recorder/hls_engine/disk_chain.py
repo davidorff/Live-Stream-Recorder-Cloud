@@ -573,8 +573,7 @@ def _bmff_fragment_missing_single_video_duration(data, moof, part_init):
         default_duration = tfhd["default_duration"]
         if default_duration is None:
             default_duration = trex.get("duration")
-        if default_duration is not None and int(default_duration) > 0:
-            continue
+        has_positive_default = default_duration is not None and int(default_duration) > 0
 
         missing_runs = []
         for trun in truns:
@@ -594,7 +593,7 @@ def _bmff_fragment_missing_single_video_duration(data, moof, part_init):
                         raise _Fmp4EpochIncompatible("truncated-trun-sample-duration")
                     if _bmff_u32(payload, cursor) == 0:
                         missing_runs.append(sample_count)
-            else:
+            elif not has_positive_default:
                 missing_runs.append(sample_count)
         if not missing_runs:
             continue

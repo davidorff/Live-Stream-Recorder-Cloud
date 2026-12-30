@@ -17,5 +17,5 @@ Preserved:
 - No FFmpeg re-encode, no fallback capture path and no user-data cleanup.
 
 Validation:
-- GitHub-hosted tests: pending.
+- GitHub-hosted tests: initial run found and corrected a regression-test assertion (box tuple size vs byte length); rerun pending.
 - Windows Edge real-broadcast recording and MP4 playback: not yet tested.

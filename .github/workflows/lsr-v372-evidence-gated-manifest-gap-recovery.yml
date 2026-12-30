@@ -424,10 +424,10 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/LiveStream-Recorder-V371-Diagnostic-Log-Diet-Source-Overlay.zip"
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip"
           tag="lsr-v372-evidence-gated-manifest-gap-recovery-20261230"
           title="Live Stream Recorder V372 evidence-gated HLS manifest gap recovery"
-          notes="$RUNNER_TEMP/v371-log-diet-release-notes.md"
+          notes="$RUNNER_TEMP/v372-manifest-gap-release-notes.md"
           cat > "$notes" <<'EOF'
           V372 cumulative source overlay based on V371.
 

@@ -1,0 +1,21 @@
+Live Stream Recorder V373
+========================
+
+Base: V372 commit 3c175fb978198ceaf568c2637cd6909657348d26
+
+Changes:
+- Detect an explicitly present zero trun sample_duration for exactly one video sample.
+- Repair the field in place only after a positive same-track, same-epoch next tfdt proves the exact duration.
+- Preserve tfdt, mdat bytes, fragment layout and data_offset for the explicit-zero case.
+- Retry only empty/incomplete LIVE media playlists using 0.5, 1, 2 and 3 second delays and unconditional fresh requests.
+- Permit signed query rotation while rejecting scheme/host/port/path changes.
+- Keep the same recorder, worker and writer during manifest retries.
+
+Preserved:
+- Source audio gaps remain video-only; no synthetic AAC or timestamp edits.
+- Existing A/V timeline, Worker, RAM ledger, MP4 Writer and V372 manifest-gap behavior.
+- No FFmpeg re-encode, no fallback capture path and no user-data cleanup.
+
+Validation:
+- GitHub-hosted tests: pending.
+- Windows Edge real-broadcast recording and MP4 playback: not yet tested.

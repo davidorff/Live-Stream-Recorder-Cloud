@@ -8,7 +8,7 @@ const worker=read("edge_extension/blob_worker_webcrypto_metadata_main.js");
 const background=read("edge_extension/background.js");
 const manifest=JSON.parse(read("edge_extension/manifest.json"));
 function ok(v,m){if(!v)throw new Error("V362 contract failed: "+m);}
-ok(app.includes('APP_VERSION = "V371"'),"desktop version V362");
+ok(app.includes('APP_VERSION = "V372"'),"desktop version V362");
 ok(!app.includes('mse_label = f"MSE 캡처'),"MSE byte count is not displayed");
 ok(app.includes('if route == "/hls_worker_media_source_v362":'),"Worker source probe endpoint exists");
 ok(app.includes("HLS_WORKER_SOURCE_DIRECT_PROBE_V362"),"direct HTTP probe event exists");

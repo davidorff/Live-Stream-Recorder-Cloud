@@ -2948,15 +2948,56 @@ class DedicatedHlsTsRecorder:
                 request_url, force_fresh=force_fresh
             )
             text = raw.decode("utf-8-sig", errors="strict")
-        playlist = parse_media_playlist(
-            final_url, text, source_sha256=hashlib.sha256(raw).hexdigest(),
-        )
+        playlist = None
+        retry_delays = (0.5, 1.0, 2.0, 3.0)
+        expected_identity = self._manifest_retry_identity(final_url)
+        for retry_index in range(len(retry_delays) + 1):
+            try:
+                playlist = parse_media_playlist(
+                    final_url, text, source_sha256=hashlib.sha256(raw).hexdigest(),
+                )
+                break
+            except HlsEngineUnsupported as exc:
+                if str(exc) != "empty-or-incomplete-media-playlist" or retry_index >= len(retry_delays):
+                    raise
+                delay = retry_delays[retry_index]
+                self.log(
+                    "HLS_LIVE_MANIFEST_INCOMPLETE_RETRY",
+                    f"attempt={retry_index + 1}; delay_seconds={delay}; manifest_identity={expected_identity}; worker_reused=True; writer_reused=True",
+                )
+                time.sleep(delay)
+                raw, refreshed_url, refreshed_cache = self._fetch_manifest_document(
+                    request_url, force_fresh=True,
+                )
+                refreshed_text = raw.decode("utf-8-sig", errors="strict")
+                refreshed_identity = self._manifest_retry_identity(refreshed_url)
+                if refreshed_identity != expected_identity:
+                    raise HlsEngineUnsupported("live-manifest-retry-identity-changed") from exc
+                if "#EXT-X-STREAM-INF:" in refreshed_text.upper():
+                    raise HlsEngineUnsupported("live-manifest-retry-unexpected-master-playlist") from exc
+                text = refreshed_text
+                final_url = refreshed_url
+                cache_candidate = refreshed_cache
+                self.log(
+                    "HLS_LIVE_MANIFEST_INCOMPLETE_RETRY_RESULT",
+                    f"attempt={retry_index + 1}; bytes={len(raw)}; body_sha256={hashlib.sha256(raw).hexdigest()}; identity_unchanged=True",
+                )
+        if playlist is None:
+            raise HlsEngineUnsupported("empty-or-incomplete-media-playlist")
         if cache_candidate is not None:
             # Cache only after the full body passed HLS parsing. Keep both the
             # requested and redirected final URL identities for later 304 reuse.
             self._validated_manifest_cache[request_url] = cache_candidate
             self._validated_manifest_cache[str(final_url)] = cache_candidate
         return playlist, text
+
+    @staticmethod
+    def _manifest_retry_identity(url: str) -> tuple[str, str, str]:
+        """Identify the same media manifest while allowing signed query rotation."""
+        parsed = urlsplit(str(url))
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+            return ("", "", "")
+        return (parsed.scheme.lower(), parsed.netloc.rsplit("@", 1)[-1].lower(), parsed.path or "/")
 
     def _start_worker(self) -> None:
         if not Path(self.worker_bundle).is_file():

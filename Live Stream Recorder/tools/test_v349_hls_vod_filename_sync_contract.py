@@ -90,7 +90,7 @@ class ActiveFilenameSynchronizationTests(unittest.TestCase):
         self.assertNotIn('"debugger"', manifest)
         self.assertNotIn("chrome.debugger", background)
         self.assertIn('const HLS_BRIDGE_VERSION = "V368";', background)
-        self.assertIn('APP_VERSION = "V371"', APP)
+        self.assertIn('APP_VERSION = "V372"', APP)
 
 
 if __name__ == "__main__":

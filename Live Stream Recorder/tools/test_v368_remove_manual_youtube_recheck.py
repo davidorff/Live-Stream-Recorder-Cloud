@@ -49,7 +49,7 @@ class ManualYouTubeRefreshRemovalTests(unittest.TestCase):
 
     def test_automatic_youtube_metadata_probe_and_backoff_are_retained(self):
         for marker in (
-            'APP_VERSION = "V371"',
+            'APP_VERSION = "V372"',
             "def _queue_youtube_probe(",
             "self._queue_youtube_probe(",
             "youtube_probe_retry_policy_v366(",

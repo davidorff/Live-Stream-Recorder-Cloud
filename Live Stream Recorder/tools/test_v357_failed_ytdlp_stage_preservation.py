@@ -66,7 +66,7 @@ class V357FailedYtdlpStagePreservationTests(unittest.TestCase):
         self.assertIn("_ytdlp_failed_stage_preservation_reason(", source)
         self.assertIn('"YTDLP_STAGE_PRESERVED_FOR_FALLBACK" if preserve_failed_stage', source)
         self.assertIn("failed_stage_auto_delete=False", source)
-        self.assertIn('APP_VERSION = "V371"', source)
+        self.assertIn('APP_VERSION = "V372"', source)
 
 
 if __name__ == "__main__":

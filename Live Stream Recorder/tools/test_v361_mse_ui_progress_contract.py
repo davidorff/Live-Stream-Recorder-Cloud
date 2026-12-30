@@ -10,7 +10,7 @@ APP = (ROOT / "app.py").read_text(encoding="utf-8")
 
 class V361MseUiProgressContractTests(unittest.TestCase):
     def test_version_and_progress_tracker_are_wired(self):
-        self.assertIn('APP_VERSION = "V371"', APP)
+        self.assertIn('APP_VERSION = "V372"', APP)
         self.assertIn("from mse_capture_ui_progress_v361 import MseCaptureUiProgressV361", APP)
         self.assertIn("_V361_MSE_UI_PROGRESS = MseCaptureUiProgressV361()", APP)
         self.assertIn("def _v361_publish_mse_capture_progress(", APP)

@@ -184,7 +184,7 @@ class SourceFlowContractTests(unittest.TestCase):
         cls.app = (ROOT / "app.py").read_text(encoding="utf-8")
 
     def test_version_and_log_only_policy_are_wired_inside_hls_diag(self):
-        self.assertIn('APP_VERSION = "V371"', self.app)
+        self.assertIn('APP_VERSION = "V372"', self.app)
         self.assertIn("from hls_diagnostic_policy_v371 import HlsDiagnosticLogDietV371", self.app)
         self.assertIn("_DIAGNOSTIC_LOG_DIET_V371 = HlsDiagnosticLogDietV371()", self.app)
         start = self.app.index("def hls_diag(")

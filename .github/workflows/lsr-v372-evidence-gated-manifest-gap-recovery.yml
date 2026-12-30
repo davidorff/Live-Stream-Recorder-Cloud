@@ -425,6 +425,9 @@ jobs:
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip"
+          test -s "$archive"
+          test -s "${archive}.sha256"
+          echo "V372_LOCAL_ARCHIVE_AND_SHA256_FILES_PRESENT=PASS"
           tag="lsr-v372-evidence-gated-manifest-gap-recovery-20261230"
           title="Live Stream Recorder V372 evidence-gated HLS manifest gap recovery"
           notes="$RUNNER_TEMP/v372-manifest-gap-release-notes.md"
@@ -452,11 +455,17 @@ jobs:
           Windows Edge real-broadcast recovery and MP4 playback remain NOT TESTED until device validation.
           EOF
 
-          # Draft release creation can leave the tag ref absent. Create and verify the
-          # exact tag before exposing the release assets so canonical URLs are valid.
-          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            git tag "$tag" "$GITHUB_SHA"
-            git push origin "refs/tags/$tag"
+          # Keep the V372-only draft tag aligned with the exact source commit being
+          # validated. A previous failed upload may have left this unpublished tag
+          # pointing at an earlier V372 commit; move only this version-scoped tag.
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+          if [ "$tag_commit" != "$GITHUB_SHA" ]; then
+            git tag --force "$tag" "$GITHUB_SHA"
+            if [ -n "$tag_commit" ]; then
+              git push --force origin "refs/tags/$tag"
+            else
+              git push origin "refs/tags/$tag"
+            fi
           fi
           git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
           tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"

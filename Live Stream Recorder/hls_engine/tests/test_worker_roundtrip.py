@@ -742,37 +742,20 @@ def verify_sps_change_epochs_merge_to_one_mp4(ffmpeg, ffprobe, deno, bundle):
                 f"merged MP4 timebase map changed: tracks={sorted(expected_by_track)}; "
                 f"timescales={sorted(track_scales)}"
             )
-        first_source_by_track = {
-            track_id: values[0] for track_id, values in expected_by_track.items()
-        }
         source_first_seconds = {
-            track_id: Fraction(first_source_by_track[track_id], track_scales[track_id])
-            for track_id in expected_by_track
+            track_id: Fraction(values[0], track_scales[track_id])
+            for track_id, values in expected_by_track.items()
         }
-        common_origin = min(source_first_seconds.values())
-        track_offsets = {
-            track_id: (common_origin.numerator * track_scales[track_id]) // common_origin.denominator
-            for track_id in track_scales
-        }
+        # V372+ explicitly preserves each original tfdt. The epoch merger may
+        # remap Track IDs and Sample Description indexes, but must not rebase
+        # source timestamps to a synthetic common origin.
         for track_id, source_values in expected_by_track.items():
-            expected_rebased = [
-                value - track_offsets[track_id] for value in source_values
-            ]
-            if actual_by_track[track_id] != expected_rebased:
+            if actual_by_track[track_id] != source_values:
                 raise RuntimeError(
-                    f"per-track tfdt delta/common-origin verification failed for track {track_id}: "
-                    f"source={source_values}; expected_rebased={expected_rebased}; "
-                    f"output={actual_by_track[track_id]}"
+                    f"source tfdt values were not preserved for track {track_id}: "
+                    f"source={source_values}; output={actual_by_track[track_id]}"
                 )
         origin_tolerance = Fraction(1, min(track_scales.values()))
-        applied_origins = {
-            track_id: Fraction(track_offsets[track_id], track_scales[track_id])
-            for track_id in track_offsets
-        }
-        if max(applied_origins.values()) - min(applied_origins.values()) > origin_tolerance:
-            raise RuntimeError(
-                f"tracks were not shifted by one common wall-clock origin: {applied_origins}"
-            )
         track_ids = sorted(expected_by_track)
         if len(track_ids) >= 2:
             first_track, second_track = track_ids[:2]
@@ -821,11 +804,11 @@ def verify_sps_change_epochs_merge_to_one_mp4(ffmpeg, ffprobe, deno, bundle):
             raise RuntimeError(f"merged MP4 must contain exactly one audio track: {streams}")
         source_start = float(source_infos[0].get("format", {}).get("start_time") or 0)
         output_start = float(output_info.get("format", {}).get("start_time") or 0)
-        expected_output_start = source_start - float(common_origin)
+        expected_output_start = source_start
         if abs(output_start - expected_output_start) > 0.05:
             raise RuntimeError(
-                "merged output did not apply the common timeline origin consistently: "
-                f"source_start={source_start:.6f}s; common_origin={float(common_origin):.6f}s; "
+                "merged output did not preserve the original source timeline origin: "
+                f"source_start={source_start:.6f}s; "
                 f"expected_output_start={expected_output_start:.6f}s; actual={output_start:.6f}s"
             )
         run([
@@ -840,7 +823,7 @@ def verify_sps_change_epochs_merge_to_one_mp4(ffmpeg, ffprobe, deno, bundle):
             f"PASS one-MP4 SPS-change Epoch merge: profiles={source_profiles}; "
             f"video_sample_descriptions={description_count}; "
             f"video_description_indices={sorted(set(video_descriptions))}; "
-            f"common_origin_tfdt_rebased=True; per_track_tfdt_deltas_preserved=True; "
+            f"source_tfdt_preserved=True; per_track_tfdt_deltas_preserved=True; "
             f"relative_av_offset_preserved=True; mdat_payload_unchanged=True; "
             f"duration={duration:.3f}s; bytes={output.stat().st_size}"
         )

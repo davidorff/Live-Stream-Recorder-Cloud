@@ -1,0 +1,41 @@
+name: Publish V372 draft release
+
+on:
+  push:
+    branches:
+      - ops/publish-v372-draft-release-20261230
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-v372-draft-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish the already-validated V372 draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: "503995206"
+          TAG: "lsr-v372-evidence-gated-manifest-gap-recovery-20261230"
+          EXPECTED_COMMIT: "3c175fb978198ceaf568c2637cd6909657348d26"
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}")"
+          test "$(jq -r '.tag_name' <<<"$release")" = "$TAG"
+          test "$(jq -r '.target_commitish' <<<"$release")" = "$EXPECTED_COMMIT"
+          test "$(jq -r '.draft' <<<"$release")" = "true"
+          test "$(jq -r '[.assets[].name] | index("LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip") != null' <<<"$release")" = "true"
+          gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+          published="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}")"
+          test "$(jq -r '.draft' <<<"$published")" = "false"
+          test "$(jq -r '.assets[] | select(.name == "LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip") | .size' <<<"$published")" = "1203790"
+          echo "V372_RELEASE_PUBLISHED=PASS"
+          echo "V372_RELEASE_URL=$(jq -r '.html_url' <<<"$published")"
+          echo "V372_ZIP_URL=$(jq -r '.assets[] | select(.name == "LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip") | .browser_download_url' <<<"$published")"
+          echo "V372_ZIP_SHA256=$(jq -r '.assets[] | select(.name == "LiveStream-Recorder-V372-Evidence-Gated-Manifest-Gap-Recovery-Source-Overlay.zip") | .digest' <<<"$published")"

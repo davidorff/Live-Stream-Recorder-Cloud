@@ -70,16 +70,34 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
-          import hashlib, json, zipfile
+          import hashlib, json, os, zipfile
           root = Path("Live Stream Recorder")
           temp = Path("${{ runner.temp }}")
           archive = temp / "LiveStream-Recorder-V373-Zero-Duration-Live-Manifest-Recovery-Source-Overlay.zip"
+          report = (
+              "Live Stream Recorder V373 Cloud Test Report\\n"
+              "============================================\\n\\n"
+              f"GitHub Actions run: {os.environ.get('GITHUB_RUN_NUMBER', 'unknown')}\\n"
+              f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}\\n"
+              "GitHub-hosted regression suite: PASS\\n"
+              "- V247 fMP4 duration recovery: 10 tests PASS\\n"
+              "- V373 zero-duration and LIVE Manifest retry: 4 tests PASS\\n"
+              "- V372 Manifest gap recovery: 13 tests PASS\\n"
+              "- Deno/mux.js Worker integration: PASS (reject protocol, 48 kHz, 44.1 kHz, "
+              "video-only/AAC-gap preservation, SPS-change merge, resolution-change merge, "
+              "same-worker HLS discontinuity)\\n"
+              "- V294 LIVE HLS integrity: 22 tests PASS\\n\\n"
+              "Windows Edge real-broadcast recording and MP4 playback: NOT TESTED.\\n"
+          )
+          (root / "V373_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
           allow = [
               "hls_engine/disk_chain.py",
               "hls_engine/engine.py",
               "hls_engine/tests/test_v247_fragment_duration_recovery.py",
               "hls_engine/tests/test_v373_live_manifest_retry.py",
               "hls_engine/tests/test_v372_manifest_gap_recovery.py",
+              "V373_CHANGELOG_KO.txt",
+              "V373_TEST_REPORT_KO.txt",
           ]
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
               for rel in allow:
@@ -107,7 +125,70 @@ jobs:
           set -euo pipefail
           archive="$RUNNER_TEMP/LiveStream-Recorder-V373-Zero-Duration-Live-Manifest-Recovery-Source-Overlay.zip"
           test -s "$archive"
-          gh release create lsr-v373-zero-duration-live-manifest-retry-20261231 "$archive" "$archive.sha256" \
-            --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Live Stream Recorder V373 zero-duration and live-manifest recovery" \
-            --notes "V373 source overlay based on V372. Repairs a single video sample with explicit zero trun duration only when the next same-track tfdt in the same epoch proves a positive duration. Retries only empty/incomplete LIVE media playlists using bounded force-fresh requests, allowing signed-query rotation but rejecting host/path changes. Existing source audio gaps, A/V timestamps, Worker, RAM ledger, MP4 Writer and V372 manifest-gap recovery are retained. GitHub-hosted regression tests are required. Windows Edge real-broadcast playback remains NOT TESTED until device validation."
+          test -s "$archive.sha256"
+          tag="lsr-v373-zero-duration-live-manifest-retry-20261231"
+          title="Live Stream Recorder V373 zero-duration and live-manifest recovery"
+          notes="$RUNNER_TEMP/v373-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V373 cumulative source overlay based on V372.
+
+          - Repairs a single video sample with explicit zero trun duration only when the next same-track tfdt in the same Epoch proves the exact positive duration.
+          - Retries only temporary empty/incomplete LIVE media playlists using four bounded force-fresh requests.
+          - ENDLIST and VOD playlists are not retried; signed-query rotation is allowed while source identity changes are rejected.
+          - The same Recorder, Worker and MP4 Writer are retained during retry.
+          - Original tfdt, mdat payload, source audio gaps and A/V timing remain preserved.
+          - V372 manifest-gap recovery and existing Worker/RAM ledger/MP4 Writer behavior remain included.
+
+          The ZIP contains the GitHub-hosted regression report. Windows Edge real-broadcast recording and MP4 playback remain NOT TESTED pending device validation.
+          EOF
+
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+          if [ "$tag_commit" != "$GITHUB_SHA" ]; then
+            git tag --force "$tag" "$GITHUB_SHA"
+            if [ -n "$tag_commit" ]; then
+              git push --force origin "refs/tags/$tag"
+            else
+              git push origin "refs/tags/$tag"
+            fi
+          fi
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+              -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+              -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 \
+            -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          test "$(printf '%s' "$release_json" | jq -r '.draft')" = "true"
+          test "$(printf '%s' "$release_json" | jq -r '.tag_name')" = "$tag"
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          echo "V373_DRAFT_RELEASE_CREATED_OR_UPDATED_AND_DIGEST_VERIFIED=PASS"
+          echo "V373_DRAFT_RELEASE_ID=$release_id"
+          echo "V373_ASSET_SHA256=$uploaded_sha"

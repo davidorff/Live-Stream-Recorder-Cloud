@@ -42,6 +42,11 @@ jobs:
           ffmpeg -version | head -n 2
           ffprobe -version | head -n 2
 
+      - name: Set up Deno for real Worker integration
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Run V373 and protected HLS regression tests
         shell: bash
         run: |
@@ -51,7 +56,10 @@ jobs:
           python -m unittest hls_engine.tests.test_v247_fragment_duration_recovery -v
           python -m unittest hls_engine.tests.test_v373_live_manifest_retry -v
           python -m unittest hls_engine.tests.test_v372_manifest_gap_recovery -v
-          python -m unittest hls_engine.tests.test_worker_roundtrip -v
+          python hls_engine/tests/test_worker_roundtrip.py \
+            --ffmpeg ffmpeg --ffprobe ffprobe \
+            --deno "$(command -v deno)" \
+            --bundle hls_engine/dist/remux_worker.bundle.js
           python -m unittest hls_engine.tests.test_v294_live_hls_integrity -v
 
       - name: Build V373 source overlay and integrity manifest

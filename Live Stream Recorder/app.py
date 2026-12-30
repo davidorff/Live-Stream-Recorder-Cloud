@@ -3240,7 +3240,12 @@ def probe_recent_usable_hls_segment(probe, playlist, inspector_factory, candidat
             continue
 
         try:
-            ts_probe = inspector_factory().inspect(payload)
+            inspect_kwargs = {}
+            if require_restart_boundary:
+                inspect_kwargs["allow_discontinuity_indicator"] = bool(
+                    getattr(segment, "discontinuity_before", False)
+                )
+            ts_probe = inspector_factory().inspect(payload, **inspect_kwargs)
         except Exception as inspect_exc:
             failures.append(f"{sequence}:invalid-ts-{type(inspect_exc).__name__}")
             continue

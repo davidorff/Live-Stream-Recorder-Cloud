@@ -27,6 +27,10 @@ class V372ManifestGapRecoveryContractTests(unittest.TestCase):
 
     def test_restart_candidate_requires_real_ts_idr_and_clock_proof(self):
         self.assertIn("require_restart_boundary=True", APP)
+        self.assertIn(
+            'inspect_kwargs["allow_discontinuity_indicator"] = bool(',
+            APP,
+        )
         for field in (
             "first_video_vcl_is_idr",
             "audio_samples",

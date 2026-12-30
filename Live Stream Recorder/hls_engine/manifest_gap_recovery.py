@@ -37,6 +37,7 @@ def _sequence(segment) -> int:
     value = segment.get("sequence") if isinstance(segment, dict) else getattr(segment, "sequence")
     return int(value)
 
+# Historical-only URIs are not returned because stale URLs do not prove current media availability.
 def select_unanchored_manifest_gap_candidates(
     preferred_sequence, segments, *, expected_manifest_identity,
     current_manifest_url, source_replaced: bool = False, endlist: bool = False,

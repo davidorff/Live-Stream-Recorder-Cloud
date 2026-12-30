@@ -2,14 +2,19 @@ from __future__ import annotations
 
 import hashlib
 import unittest
+import sys
+from pathlib import Path
 from unittest.mock import patch
 
-from hls_engine.engine import HlsEngine, HlsEngineUnsupported
+TEST_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(TEST_DIR.parents[1]))
+
+from hls_engine.engine import DedicatedHlsTsRecorder, HlsEngineUnsupported
 
 
 class V373LiveManifestRetryTests(unittest.TestCase):
     def make_engine(self, responses):
-        engine = object.__new__(HlsEngine)
+        engine = object.__new__(DedicatedHlsTsRecorder)
         engine._validated_manifest_cache = {}
         engine.requested_height = 480
         events = []
@@ -60,7 +65,7 @@ class V373LiveManifestRetryTests(unittest.TestCase):
         self.assertTrue(calls[1][1])
 
     def test_manifest_retry_identity_ignores_query_but_not_host_or_path(self):
-        identity = HlsEngine._manifest_retry_identity
+        identity = DedicatedHlsTsRecorder._manifest_retry_identity
         self.assertEqual(
             identity("https://CDN.example/live/index.m3u8?token=a"),
             identity("https://cdn.example/live/index.m3u8?token=b"),

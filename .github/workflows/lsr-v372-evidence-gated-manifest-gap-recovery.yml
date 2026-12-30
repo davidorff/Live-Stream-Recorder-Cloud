@@ -64,6 +64,8 @@ jobs:
               "Live Stream Recorder/hls_engine/tests/test_v372_manifest_gap_recovery.py",
               "Live Stream Recorder/tools/test_v372_manifest_gap_recovery_contract.py",
               "Live Stream Recorder/tools/test_v369_complete_hls_stage_recovery.py",
+              "Live Stream Recorder/tools/test_v350_universal_observer_scope_contract.cjs",
+              "Live Stream Recorder/tools/test_v351_proactive_worker_key_replay_contract.cjs",
               "Live Stream Recorder/tools/test_v349_hls_vod_filename_sync_contract.py",
               "Live Stream Recorder/tools/test_v352_detected_start_filename_mse_contract.py",
               "Live Stream Recorder/tools/test_v354_worker_source_correlation.py",

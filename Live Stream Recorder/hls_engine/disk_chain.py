@@ -668,13 +668,15 @@ def _bmff_patch_single_video_sample_duration(data, moof, track_id, duration):
             found_track = True
         rewritten_children.append(_bmff_make_box("traf", b"".join(traf_children)))
 
-    if not found_track or growth != 4:
+    if not found_track or growth not in (0, 4):
         raise _Fmp4EpochIncompatible("single-video-duration-patch-target-not-unique")
     # Every data_offset is relative to the moof and must follow its four-byte growth.
     adjusted_children = []
     for raw_child in rewritten_children:
         if raw_child[4:8] == b"traf":
-            adjusted_children.append(_bmff_adjust_trun_offsets(raw_child, growth))
+            adjusted_children.append(
+                _bmff_adjust_trun_offsets(raw_child, growth) if growth else raw_child
+            )
         else:
             adjusted_children.append(raw_child)
     return _bmff_make_box("moof", b"".join(adjusted_children))

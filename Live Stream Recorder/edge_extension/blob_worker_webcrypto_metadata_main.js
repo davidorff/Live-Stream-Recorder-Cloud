@@ -544,7 +544,7 @@
       "    } catch (_) {}",
       "  }",
       "  try {",
-      "    if (typeof self.fetch === 'function') {
+      "    if (typeof self.fetch === 'function') {",
       "      const nativeFetchV355 = self.fetch;",
       "      self.fetch = function(input) {",
       "        const requestedUrl = requestUrlV355(input);",

@@ -148,12 +148,12 @@ jobs:
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/LiveStream-Recorder-V377-Missav-Blob-Worker-HLS-Manifest-Source-Overlay.zip"
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V378-Missav-Prereg-Context-Pause-Diagnostics-Source-Overlay.zip"
           test -s "$archive"
           test -s "$archive.sha256"
           tag="lsr-v378-missav-prereg-context-pause-diagnostics-20270101"
           title="Live Stream Recorder V378 missav pre-registration context and pause diagnostics"
-          notes="$RUNNER_TEMP/v377-release-notes.md"
+          notes="$RUNNER_TEMP/v378-release-notes.md"
           cat > "$notes" <<'EOF'
           V378 cumulative source overlay fixes the request-observation gate that prevented V377 from collecting Missav browser context before player registration.
 

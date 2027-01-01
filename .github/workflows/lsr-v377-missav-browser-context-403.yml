@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - work/lsr-v377-missav-browser-context-403-20270101
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -128,6 +131,7 @@ jobs:
           print("V377_OVERLAY_FILES=" + str(len(expected)))
 
       - name: Create and verify V377 Draft Release
+        if: github.event_name == 'push'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

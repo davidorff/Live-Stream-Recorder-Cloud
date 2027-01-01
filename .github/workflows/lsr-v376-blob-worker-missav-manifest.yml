@@ -115,7 +115,8 @@ jobs:
               f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}\n"
               "Python syntax + Edge bridge JavaScript syntax + Blob Worker bootstrap syntax: PASS\n"
               "V374 response-only HLS fallback tests: PASS\nV375 missav early #EXTM3U Fetch/XHR observer tests: PASS\n"
-              "V374 + V375 Python source contracts, including early source scope and legacy bounded HTTP 400 context-retry preservation: PASS\n"
+              "V376 Blob Worker Fetch/XHR #EXTM3U body-verification and relay tests: PASS\n"
+              "V374 + V375 + V376 Python source contracts, including Worker manifest scope and legacy bounded HTTP 400 context-retry preservation: PASS\n"
               "V247 fMP4 duration recovery tests: PASS\n"
               "V373 zero-duration and LIVE Manifest retry tests: PASS\n"
               "V372 Manifest gap recovery tests: PASS\n"
@@ -126,9 +127,9 @@ jobs:
               "Windows Edge missav123.com live recording and final MP4 playback: NOT TESTED.\n"
           )
           (root / "V376_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
-          expected = {"Live Stream Recorder/" + rel for rel in allow + ["V375_TEST_REPORT_KO.txt"]}
+          expected = {"Live Stream Recorder/" + rel for rel in allow + ["V376_TEST_REPORT_KO.txt"]}
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-              for rel in allow + ["V375_TEST_REPORT_KO.txt"]:
+              for rel in allow + ["V376_TEST_REPORT_KO.txt"]:
                   source = root / rel
                   if not source.is_file():
                       raise SystemExit(f"missing source overlay file: {rel}")
@@ -151,7 +152,7 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/LiveStream-Recorder-V375-Missav-Early-HLS-Manifest-Source-Overlay.zip"
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V376-Missav-Blob-Worker-HLS-Manifest-Source-Overlay.zip"
           test -s "$archive"
           test -s "$archive.sha256"
           tag="lsr-v376-missav-blob-worker-hls-manifest-20270101"

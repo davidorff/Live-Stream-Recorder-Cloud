@@ -25,6 +25,52 @@
    };
   } catch (_) { return null; }
  }
+ const WORKER_HLS_MARKER_V376 = "__LSR_MISSAV_WORKER_HLS_MANIFEST_V376__";
+ const workerManifestSeenV376 = new Map();
+ function validWorkerManifestV376(raw) {
+  if (!raw || typeof raw !== "object" ||
+      raw.observer_scope !== "missav-worker-early-v376" ||
+      raw.protocol !== "hls" || raw.body_verified !== true ||
+      raw.source_type !== "manifest-body-hls") return null;
+  const url = String(raw.url || "");
+  if (url.length > 8192 || !/^https?:\/\//i.test(url)) return null;
+  try {
+   const parsed = new URL(url);
+   if (!["http:","https:"].includes(parsed.protocol) ||
+       parsed.username || parsed.password || parsed.hash) return null;
+   const host = parsed.hostname.toLowerCase();
+   if (!(host === "c.surrit.com" || host.endsWith(".c.surrit.com"))) return null;
+   return {
+    url:parsed.href, protocol:"hls",
+    mime:String(raw.mime || "").slice(0,128),
+    source_type:"manifest-body-hls",
+    body_verified:true,
+    observer_scope:"missav-worker-early-v376"
+   };
+  } catch (_) { return null; }
+ }
+ window.addEventListener("message", event => {
+  if (event.source !== window || !event.data ||
+      event.data.marker !== WORKER_HLS_MARKER_V376 ||
+      event.data.type !== "verified-hls-manifest") return;
+  try {
+   const pageHost = String(location.hostname || "").toLowerCase().replace(/\.$/,"");
+   if (!(pageHost === "missav123.com" || pageHost.endsWith(".missav123.com"))) return;
+   const candidate = validWorkerManifestV376(event.data.candidate);
+   if (!candidate) return;
+   const now = Date.now();
+   const previous = Number(workerManifestSeenV376.get(candidate.url) || 0);
+   if (now - previous < 15000) return;
+   workerManifestSeenV376.set(candidate.url, now);
+   while (workerManifestSeenV376.size > 64) workerManifestSeenV376.delete(workerManifestSeenV376.keys().next().value);
+   chrome.runtime.sendMessage({
+    type:"LSR_MEDIA_SOURCE_CANDIDATE",
+    candidate,
+    user_agent:String(event.data.user_agent || "").slice(0,512)
+   }, () => { void chrome.runtime.lastError; });
+  } catch (_) {}
+ });
+
  window.addEventListener("message", event => {
   if (event.source !== window || !event.data ||
       event.data.marker !== EARLY_HLS_MARKER_V375 ||

@@ -55,7 +55,7 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
             "row.frame_id) !== Number(frameId)",
             "row.url !== requestUrl.href",
             "seenAt < registeredAt - 8000",
-            "now - seenAt > 30000",
+            "now - seenAt > MISSAV_MANIFEST_CONTEXT_TTL_V377_MS",
             'cookie:""',
         ):
             self.assertIn(token, block)
@@ -68,6 +68,7 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn("header_values_logged=False", APP)
         self.assertIn("cookie_value_logged=False", APP)
         self.assertIn('"exact-webrequest-pre-registration"', APP)
+        self.assertIn('"registered-frame"', APP)
         self.assertNotIn("cookie_value=", APP)
 
     def test_play_seek_rate_events_are_passive_only(self):
@@ -77,6 +78,10 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertNotIn("video.pause(", PLAYER_STATE)
         self.assertNotIn("video.play(", PLAYER_STATE)
         self.assertNotIn("video.currentTime =", PLAYER_STATE)
+        self.assertIn("playback_rate:boundedNumber(video.playbackRate, 16, 1)", PLAYER_STATE)
+        self.assertIn("default_playback_rate:boundedNumber(video.defaultPlaybackRate, 16, 1)", PLAYER_STATE)
+        self.assertIn("playback_rate={playback_rate:.3f}", APP)
+        self.assertIn("default_playback_rate={default_playback_rate:.3f}", APP)
         self.assertNotIn("chrome.debugger", BACKGROUND)
         self.assertNotIn("debugger", MANIFEST.get("permissions", []))
 

@@ -28,6 +28,11 @@ assert.match(mediaBridge, /user_agent:String\(event\.data\.user_agent \|\| \(typ
 assert.match(background, /const registeredFrameUserAgent = safeMissavUserAgentV377\(scopeFrame\.user_agent\)/);
 
 assert.match(background, /function getMissavManifestRequestContextV378\(/);
+assert.match(background, /function missavManifestPageIdentityV378\(/);
+assert.match(background, /page_url_identity:missavManifestPageIdentityV378\(pageUrl\)/);
+assert.match(background, /function refreshMissavManifestContextForRecordingFrameV378\(/);
+assert.match(background, /refresh_attempts\) >= 3/);
+assert.match(background, /withCandidateCookieContext\(row\.url, context/);
 assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, documentId, url\)/);
 assert.match(background, /currentFrame\.document_id !== currentDocumentId/);
 assert.match(background, /currentFrame\.page_identity !== currentPageIdentity/);
@@ -50,7 +55,7 @@ assert.ok(!/\bvideo\.play\s*\(/.test(playerState));
 assert.ok(!/\bvideo\.currentTime\s*=/.test(playerState));
 assert.ok(!background.includes("chrome.debugger"));
 assert.ok(!manifest.permissions.includes("debugger"));
-assert.ok(background.includes("definitely-not-a-source-marker") === false);
+assert.ok(!/cookie[^\n]*console\.(?:log|info|warn|error)/i.test(background));
 process.stdout.write("PASS selected/armed Missav pre-registration gate remains host/type/method restricted\n");
 process.stdout.write("PASS same-frame Edge User-Agent fallback is supplied by the isolated frame and registration\n");
 process.stdout.write("PASS Worker documentId mismatch fallback requires same tab/frame/page/full URL and a narrow time window\n");

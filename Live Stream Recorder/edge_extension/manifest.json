@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V368",
-  "version": "0.55.0",
-  "description": "V368 preserves selected-frame browser request context before recording activation and retries one initial HLS HTTP 400 with fresh context; no CDP debugger or media-payload capture.",
+  "name": "LiveStream Recorder Bridge V374",
+  "version": "0.56.0",
+  "description": "V374 restores non-secret same-document request context for response-only HLS manifest detections; no CDP debugger, cookie synthesis, or media-payload capture.",
   "permissions": [
     "webRequest",
     "storage",
@@ -93,7 +93,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "LiveStream Recorder Bridge V368",
+    "default_title": "LiveStream Recorder Bridge V374",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

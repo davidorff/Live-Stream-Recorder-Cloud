@@ -33,13 +33,13 @@ assert.match(background, /cookie:exactBrowserContext \? exactBrowserContext\.coo
 assert.match(background, /bridgeUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
 assert.match(background, /user_agent_context_source:userAgentContextSource/);
 assert.match(background, /browser_request_context_source:exactBrowserContext \? "exact-webrequest" : "same-document-fallback"/);
-assert.match(app, /APP_VERSION = "V377"/);
-assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V377/);
+assert.match(app, /APP_VERSION = "V378"/);
+assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378/);
 assert.match(app, /user_agent_context_source=\{user_agent_context_source\}/);
 assert.match(app, /browser_request_context_source=\{browser_request_context_source\}/);
-assert.equal(manifest.name, "LiveStream Recorder Bridge V377");
-assert.equal(manifest.version, "0.59.0");
-assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V377");
+assert.equal(manifest.name, "LiveStream Recorder Bridge V378");
+assert.equal(manifest.version, "0.60.0");
+assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V378");
 assert.ok(!background.includes("chrome.debugger"));
 assert.ok(!manifest.permissions.includes("debugger"));
 process.stdout.write("PASS verified Worker/page manifest relays carry the actual Edge User-Agent fallback\n");

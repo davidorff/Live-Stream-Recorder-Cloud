@@ -52,7 +52,7 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         for token in (
             "getMissavManifestRequestContextV377(tabId, frameId, documentId, url)",
             "currentFrame.document_id !== currentDocumentId",
-            "currentFrame.page_identity !== currentPageIdentity",
+            "![currentPageIdentity, pageOriginIdentity].includes(currentFrame.page_identity)",
             "row.tab_id) !== Number(tabId)",
             "row.frame_id) !== Number(frameId)",
             "row.url !== requestUrl.href",

@@ -59,6 +59,10 @@ const seen = new Map();
 // Track exact tab/frame/document/URL request observations independently of context fingerprints.
 const seenHlsFrameRequests = new Map();
 const requestContext = new Map();
+// V377: exact, short-lived missav request metadata. Signed URLs remain memory-only.
+const missavManifestRequestContextV377 = new Map();
+const MISSAV_MANIFEST_CONTEXT_TTL_V377_MS = 90 * 1000;
+const MISSAV_MANIFEST_CONTEXT_MAX_V377 = 192;
 const observedMediaHints = new Map();
 const observedDashFrameContexts = new Map();
 const dashResourceContextPosted = new Map();
@@ -599,6 +603,77 @@ function getFrameScopedBrowserCookies(details, callback) {
   });
 }
 
+function safeMissavUserAgentV377(value) {
+  const text = String(value || "").trim();
+  if (!text || text.length > 1024 || /[\r\n\u0000-\u001f\u007f]/.test(text)) return "";
+  return text.slice(0, 512);
+}
+function missavManifestRequestContextKeyV377(tabId, frameId, documentId, url) {
+  return [String(tabId), String(frameId), String(documentId), String(url)].join("\n");
+}
+function pruneMissavManifestRequestContextV377(now = Date.now()) {
+  for (const [key, row] of missavManifestRequestContextV377) {
+    if (!row || now - Number(row.seen_at || 0) > MISSAV_MANIFEST_CONTEXT_TTL_V377_MS) {
+      missavManifestRequestContextV377.delete(key);
+    }
+  }
+  while (missavManifestRequestContextV377.size > MISSAV_MANIFEST_CONTEXT_MAX_V377) {
+    missavManifestRequestContextV377.delete(missavManifestRequestContextV377.keys().next().value);
+  }
+}
+function rememberMissavManifestRequestContextV377(details, context, allowed) {
+  try {
+    if (!allowed) return false;
+    const tabId = Number(details && details.tabId);
+    const frameId = Number(details && details.frameId);
+    const documentId = String(details && details.documentId || "").slice(0, 256);
+    const rawUrl = String(details && details.url || "");
+    const pageUrl = validWebUrl(details && details.documentUrl) ? String(details.documentUrl) :
+      (validWebUrl(details && details.initiator) ? String(details.initiator) : "");
+    const requestUrl = new URL(rawUrl);
+    const pageHost = new URL(pageUrl).hostname.toLowerCase();
+    const requestHost = requestUrl.hostname.toLowerCase();
+    const requestType = String(details && details.type || "").toLowerCase();
+    const method = String(details && details.method || "GET").toUpperCase();
+    if (!Number.isInteger(tabId) || tabId < 0 || !Number.isInteger(frameId) || frameId < 0 ||
+        !documentId || requestUrl.protocol !== "https:" ||
+        !(requestHost === "c.surrit.com" || requestHost.endsWith(".c.surrit.com")) ||
+        !(pageHost === "missav123.com" || pageHost.endsWith(".missav123.com")) ||
+        !["xmlhttprequest", "other"].includes(requestType) || !["GET", "HEAD"].includes(method)) return false;
+    const key = missavManifestRequestContextKeyV377(tabId, frameId, documentId, requestUrl.href);
+    const cookie = String(context && context.cookie || "");
+    const cookieHost = String(context && context.cookie_host || "").toLowerCase();
+    const safeHeaders = context && context.request_headers && typeof context.request_headers === "object"
+      ? {...context.request_headers} : {};
+    missavManifestRequestContextV377.set(key, {
+      seen_at:Date.now(), host:requestHost,
+      referer:validWebUrl(context && context.referer) ? String(context.referer).slice(0, 4096) : "",
+      origin:validWebUrl(context && context.origin) ? String(context.origin).slice(0, 2048) : "",
+      user_agent:safeMissavUserAgentV377(context && context.user_agent),
+      request_headers:safeHeaders,
+      cookie:cookie && cookieHost === requestHost ? cookie.slice(0, 16384) : "",
+      cookie_host:cookie && cookieHost === requestHost ? requestHost : ""
+    });
+    pruneMissavManifestRequestContextV377();
+    return true;
+  } catch (_) { return false; }
+}
+function getMissavManifestRequestContextV377(tabId, frameId, documentId, url) {
+  try {
+    const document = String(documentId || "").slice(0, 256);
+    const requestUrl = new URL(String(url || ""));
+    const requestHost = requestUrl.hostname.toLowerCase();
+    if (!document || requestUrl.protocol !== "https:" ||
+        !(requestHost === "c.surrit.com" || requestHost.endsWith(".c.surrit.com"))) return null;
+    const key = missavManifestRequestContextKeyV377(tabId, frameId, document, requestUrl.href);
+    const row = missavManifestRequestContextV377.get(key);
+    if (!row || Date.now() - Number(row.seen_at || 0) > MISSAV_MANIFEST_CONTEXT_TTL_V377_MS || row.host !== requestHost) {
+      missavManifestRequestContextV377.delete(key); return null;
+    }
+    return {...row, request_headers:row.request_headers && typeof row.request_headers === "object" ? {...row.request_headers} : {}};
+  } catch (_) { return null; }
+}
+
 function rememberRequest(details, onReady) {
   const headers = details.requestHeaders || [];
   // `initiator` is usually only an origin, not the actual video webpage.
@@ -691,6 +766,7 @@ function rememberRequest(details, onReady) {
   requestContext.set(details.requestId, context);
   const finish = () => {
     context.cookie_lookup_done = true;
+    rememberMissavManifestRequestContextV377(details, context, browserContextAllowed);
     const pending = context.pending_ready_callbacks.splice(0);
     for (const callback of pending) {
       try { callback(context); } catch (_) {}
@@ -1947,7 +2023,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!pageUrl) throw new Error("missing-source-page-url");
     let pageOrigin = "";
     try { pageOrigin = new URL(pageUrl).origin; } catch (_) {}
-    const observedUserAgent = String(message.user_agent || (typeof navigator !== "undefined" ? navigator.userAgent : "")).slice(0,512);
+    const requestDocumentId = String(sender.documentId || "").slice(0, 256);
+    const exactBrowserContext = getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url);
+    const bridgeUserAgent = safeMissavUserAgentV377(message.user_agent);
+    const exactRequestUserAgent = safeMissavUserAgentV377(exactBrowserContext && exactBrowserContext.user_agent);
+    const runtimeUserAgent = safeMissavUserAgentV377(typeof navigator !== "undefined" ? navigator.userAgent : "");
+    const observedUserAgent = bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent;
+    const bridgeUserAgentSource = String(message.user_agent_context_source || "").toLowerCase();
+    const userAgentContextSource = bridgeUserAgent
+      ? (["main-world", "isolated-frame"].includes(bridgeUserAgentSource) ? bridgeUserAgentSource : "main-world")
+      : (exactRequestUserAgent ? "exact-webrequest" : (runtimeUserAgent ? "extension-runtime" : "unavailable"));
     rememberObservedMediaHint(url, tabId, frameId, {
       protocol, mime, source_type:sourceType, page_url:pageUrl, origin:pageOrigin,
       user_agent:observedUserAgent
@@ -1965,9 +2050,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         documentId:String(sender.documentId || "").slice(0,256),
         type:"xmlhttprequest", requestId:"verified-manifest-" + Date.now().toString(36)
       };
+      const contextFallbackFields = [];
+      const observedReferer = String(exactBrowserContext && exactBrowserContext.referer || "").trim();
+      const observedOrigin = String(exactBrowserContext && exactBrowserContext.origin || "").trim();
+      if (!observedReferer) contextFallbackFields.push("referer");
+      if (!observedOrigin) contextFallbackFields.push("origin");
+      if (!bridgeUserAgent && observedUserAgent) contextFallbackFields.push("user_agent");
       const context = {
-        page_url:pageUrl, referer:pageUrl, origin:pageOrigin,
+        page_url:pageUrl,
+        referer:observedReferer || pageUrl,
+        origin:observedOrigin || pageOrigin,
         user_agent:observedUserAgent,
+        user_agent_context_source:userAgentContextSource,
+        browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback",
+        request_headers:exactBrowserContext ? exactBrowserContext.request_headers : {},
+        cookie:exactBrowserContext ? exactBrowserContext.cookie : "",
+        cookie_host:exactBrowserContext ? exactBrowserContext.cookie_host : "",
+        ...(contextFallbackFields.length ? {response_context_fallback:"same-document-nonsecret", response_context_fallback_fields:contextFallbackFields} : {}),
         observer_source:"verified-manifest-response-body"
       };
       withCandidateCookieContext(url, context, readyContext => {
@@ -2839,8 +2938,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V376";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.58.0";
+const HLS_BRIDGE_VERSION = "V377";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.59.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

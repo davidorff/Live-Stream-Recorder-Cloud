@@ -64,19 +64,25 @@ function makeXhrClass() {
 function harness() {
   const posted=[];
   const location={href:"https://missav123.com/en/watch/abc",hostname:"missav123.com"};
+  let fetchImplementation = () => { throw new Error("no fake fetch configured"); };
   const window={
     location,
     navigator:{userAgent:"Edge test UA"},
     XMLHttpRequest:makeXhrClass(),
     postMessage(message){posted.push(message);},
-    fetch(){throw new Error("replace fetch in test");}
+    // The page implementation remains underneath the observer wrapper. Tests
+    // replace only this implementation, never window.fetch after instrumentation.
+    fetch(...args){return Reflect.apply(fetchImplementation,this,args);}
   };
   const context={
     window,location,URL,TextDecoder,Uint8Array,ArrayBuffer,Promise,Map,WeakMap,Date,
     Reflect,Object,String,Number,Math,RegExp,Error,navigator:window.navigator
   };
   vm.runInNewContext(source,context,{filename:"missav_manifest_early_main.js"});
-  return {window,location,posted};
+  return {
+    window,location,posted,
+    setFetch(fn){fetchImplementation=fn;}
+  };
 }
 
 async function flush() {
@@ -91,7 +97,7 @@ test("Fetch HLS body is verified and only URL metadata is emitted", async()=>{
   const h=harness();
   const response=fakeResponse("https://c.surrit.com/path/master","application/vnd.apple.mpegurl",
     "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n");
-  h.window.fetch=()=>Promise.resolve(response);
+  h.setFetch(()=>Promise.resolve(response));
   const returned=await h.window.fetch("https://c.surrit.com/path/master");
   assert.equal(returned,response,"fetch response identity is preserved");
   await flush();
@@ -122,7 +128,7 @@ test("TS segments and advertisement MP4 are ignored", async()=>{
   const h=harness();
   const ts=fakeResponse("https://c.surrit.com/segment","video/mp2t","not a manifest");
   const ad=fakeResponse("https://d.surrit.com/ad","video/mp4","#EXTM3U");
-  h.window.fetch=url=>Promise.resolve(url.includes("d.surrit.com")?ad:ts);
+  h.setFetch(url=>Promise.resolve(url.includes("d.surrit.com")?ad:ts));
   await h.window.fetch("https://c.surrit.com/segment");
   await h.window.fetch("https://d.surrit.com/ad");
   await flush();
@@ -133,13 +139,13 @@ test("unrelated hosts and non-Missav pages fail closed", async()=>{
   const h=harness();
   h.location.hostname="example.com";
   const wrongPage=fakeResponse("https://c.surrit.com/manifest","text/plain","#EXTM3U\n");
-  h.window.fetch=()=>Promise.resolve(wrongPage);
+  h.setFetch(()=>Promise.resolve(wrongPage));
   await h.window.fetch("https://c.surrit.com/manifest");
   await flush();
   assert.equal(h.posted.length,0);
   h.location.hostname="missav123.com";
   const wrongHost=fakeResponse("https://cdn.example.com/manifest","text/plain","#EXTM3U\n");
-  h.window.fetch=()=>Promise.resolve(wrongHost);
+  h.setFetch(()=>Promise.resolve(wrongHost));
   await h.window.fetch("https://cdn.example.com/manifest");
   await flush();
   assert.equal(h.posted.length,0);

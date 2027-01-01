@@ -39,9 +39,11 @@ class V376BlobWorkerManifestContractTests(unittest.TestCase):
         self.assertIn(r"/^#EXTM3U(?:\s|$)/i", worker_template_normalized)
         self.assertIn(r"/mpegurl|vnd\.apple\.mpegurl/i", worker_template_normalized)
         self.assertIn(r"if (/^audio\//i.test(mime) && !mpegUrl)", worker_template_normalized)
-        event_pos = WORKER.index('type:"worker-hls-manifest"')
-        event_end = WORKER.index("});", event_pos)
-        event_block = WORKER[event_pos:event_end]
+        event_pos = worker_template_normalized.index("worker-hls-manifest")
+        event_start = worker_template_normalized.rfind("port.postMessage({", 0, event_pos)
+        event_end = worker_template_normalized.index("});", event_pos)
+        self.assertGreaterEqual(event_start, 0)
+        event_block = worker_template_normalized[event_start:event_end]
         for field in ("worker_id:WORKER_ID", "url,", "mime:", "source_type:", "body_verified:true"):
             self.assertIn(field, event_block)
         self.assertNotIn("body_b64", event_block)

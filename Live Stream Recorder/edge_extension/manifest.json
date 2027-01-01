@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V374",
-  "version": "0.56.0",
-  "description": "V374 restores non-secret same-document request context for response-only HLS manifest detections; no CDP debugger, cookie synthesis, or media-payload capture.",
+  "name": "LiveStream Recorder Bridge V375",
+  "version": "0.57.0",
+  "description": "V375 captures and body-verifies early missav HLS manifests before the player-frame registration race; no CDP debugger, cookie synthesis, or media-payload capture.",
   "permissions": [
     "webRequest",
     "storage",
@@ -22,6 +22,20 @@
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "http://missav123.com/*",
+        "https://missav123.com/*",
+        "http://*.missav123.com/*",
+        "https://*.missav123.com/*"
+      ],
+      "js": [
+        "missav_manifest_early_main.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
     {
       "matches": [
         "http://*/*",
@@ -93,7 +107,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "LiveStream Recorder Bridge V374",
+    "default_title": "LiveStream Recorder Bridge V375",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

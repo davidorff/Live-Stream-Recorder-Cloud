@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lsr-v376-missav-worker-hls
+  group: lsr-v376-missav-worker-hls-final
   cancel-in-progress: true
 
 jobs:

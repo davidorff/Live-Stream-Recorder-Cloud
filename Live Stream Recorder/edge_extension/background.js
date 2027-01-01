@@ -2245,7 +2245,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     const now = Date.now();
     const signature = frameKey + ":" + sessionId + ":" + stage + ":" +
-      [d.ready_state,d.network_state,d.error_code,d.paused,d.ended,d.seeking].join(":");
+      [d.ready_state,d.network_state,d.error_code,d.paused,d.ended,d.seeking,
+       d.playback_rate,d.default_playback_rate].join(":");
     const prior = playerStateDiagnosticSeen.get(signature) || 0;
     if (now - prior < 1000) {
       sendResponse({ok:true, duplicate:true});

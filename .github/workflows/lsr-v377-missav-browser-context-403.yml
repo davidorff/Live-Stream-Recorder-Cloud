@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lsr-v377-missav-context-targeted-final
+  group: lsr-v377-missav-context-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -195,3 +195,14 @@ jobs:
           echo "V377_DRAFT_RELEASE_CREATED_AND_DIGEST_VERIFIED=PASS"
           echo "V377_DRAFT_RELEASE_ID=$release_id"
           echo "V377_ASSET_SHA256=$uploaded_sha"
+
+      - name: Upload V377 source overlay fallback (1-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveStream-Recorder-V377-Source-Overlay
+          path: |
+            ${{ runner.temp }}/LiveStream-Recorder-V377-Missav-Browser-Context-403-Source-Overlay.zip
+            ${{ runner.temp }}/LiveStream-Recorder-V377-Missav-Browser-Context-403-Source-Overlay.zip.sha256
+          retention-days: 1
+          if-no-files-found: error

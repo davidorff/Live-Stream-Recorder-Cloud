@@ -1,0 +1,22 @@
+Live Stream Recorder V375 — missav 조기 HLS 재생목록 감지
+====================================================
+
+기준선
+- V374 실험 브랜치의 응답 전용 HLS 문맥 보완을 그대로 포함합니다.
+- 변경은 Cloud 실험 브랜치에만 적용하며 main/V373 안정 기준은 수정하지 않습니다.
+
+원인
+- missav123.com 로그에서 플레이어 프레임 등록 전후로 c.surrit.com의 video/mp2t 조각 응답과 MSE SourceBuffer append가 확인됐지만, HLS 재생목록 응답은 관찰되지 않았습니다.
+- 기존 MAIN-world fetch/XHR 본문 검증기는 미디어 요소 기반 프레임 등록 후에만 활성화되므로, 그 전에 완료된 첫 playlist 요청을 놓칠 수 있었습니다.
+
+변경
+- missav123.com 페이지에 한해 document_start MAIN-world 조기 관찰기를 설치합니다.
+- c.surrit.com 응답 중 제한된 텍스트/manifest 후보만 최대 4KiB prefix를 확인하고, 본문이 실제 #EXTM3U일 때에만 HLS 후보를 발행합니다.
+- playlist 본문 자체, segment 데이터, Cookie, Authorization, request headers는 전달·저장·기록하지 않습니다.
+- d.surrit.com 광고 MP4와 TS 조각은 조기 playlist 후보에서 제외합니다.
+- 기존 프레임 네트워크 문맥 추적이 이어지도록 body-verified 후보 프레임을 HLS 관찰 대상으로 표시합니다.
+- MSE/Blob/Worker payload capture, CDP debugger, FFmpeg 변환 경로는 변경하지 않습니다.
+
+검증 한계
+- Cloud 자동 검사는 구조/회귀 계약과 기존 Worker 및 HLS 엔진 검증을 수행합니다.
+- Windows Edge에서 missav123.com 실제 재생목록 URL 재발견, 독립 FFmpeg 녹화, 최종 파일 재생은 사용자 장치에서 확인 전까지 NOT TESTED로 유지합니다.

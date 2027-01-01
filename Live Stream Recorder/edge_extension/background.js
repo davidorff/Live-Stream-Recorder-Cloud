@@ -2661,6 +2661,8 @@ function refreshMissavManifestContextForRecordingFrameV378(tabId, frameId, docum
       const refreshedUserAgentSource = useExactHeaderUserAgent ? "exact-webrequest" :
         (registeredUserAgent ? "registered-frame" : String(row.user_agent_context_source || "unavailable"));
       const context = {
+        tab_id:Number(tabId), frame_id:Number(frameId),
+        document_id:String(documentId || "").slice(0,256),
         page_url:pageUrl,
         referer:validWebUrl(row.referer) ? row.referer : pageUrl,
         origin:validWebUrl(row.origin) ? row.origin : new URL(pageUrl).origin,

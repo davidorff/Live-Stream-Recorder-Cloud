@@ -18357,8 +18357,8 @@ class Handler(BaseHTTPRequestHandler):
                 stage = str(obj.get("stage") or "").strip().lower()
                 if stage not in {
                     "initial", "loadstart", "loadedmetadata", "loadeddata", "canplay",
-                    "playing", "waiting", "stalled", "suspend", "abort", "emptied",
-                    "error", "pause"
+                    "play", "playing", "waiting", "stalled", "suspend", "abort", "emptied",
+                    "error", "pause", "seeking", "seeked", "ratechange"
                 }:
                     raise ValueError("invalid player event")
                 source_kind = str(obj.get("source_kind") or "unknown").strip().lower()
@@ -18407,6 +18407,8 @@ class Handler(BaseHTTPRequestHandler):
                 paused = obj.get("paused") is True
                 ended = obj.get("ended") is True
                 seeking = obj.get("seeking") is True
+                playback_rate = max(0.0, min(16.0, safe_float("playback_rate")))
+                default_playback_rate = max(0.0, min(16.0, safe_float("default_playback_rate")))
 
                 error_names = {
                     0: "none", 1: "aborted", 2: "network",
@@ -18424,6 +18426,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"network_state={network_state}; paused={paused}; ended={ended}; seeking={seeking}; "
                     f"media_error_code={error_code}; media_error={error_names.get(error_code, 'unknown')}; "
                     f"current_time_s={current_time:.3f}; duration_s={duration:.3f}; "
+                    f"playback_rate={playback_rate:.3f}; default_playback_rate={default_playback_rate:.3f}; "
                     f"buffered_ranges={buffered_ranges}; buffered_end_s={buffered_end:.3f}; "
                     f"video_size={width}x{height}; tab_id={tab_id}; frame_id={frame_id}; "
                     "raw_source_url_logged=False; query_values_logged=False; body_logged=False; "

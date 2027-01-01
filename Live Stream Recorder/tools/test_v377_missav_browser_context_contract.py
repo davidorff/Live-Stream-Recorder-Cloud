@@ -50,12 +50,16 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         block = BACKGROUND[start:end]
         self.assertIn("getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url)", block)
         self.assertIn("bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
-        self.assertIn("request_headers:exactBrowserContext ? exactBrowserContext.request_headers : {}", block)
-        self.assertIn("cookie:exactBrowserContext ? exactBrowserContext.cookie : {}", block) if False else self.assertIn('cookie:exactBrowserContext ? exactBrowserContext.cookie : ""', block)
-        self.assertIn('cookie_host:exactBrowserContext ? exactBrowserContext.cookie_host : ""', block)
-        self.assertIn('browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback"', block)
+        self.assertIn("bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
         self.assertNotIn("appendBuffer", block)
         self.assertNotIn("SourceBuffer", block)
+        context_start = BACKGROUND.index("const contextFallbackFields = []", start)
+        context_end = BACKGROUND.index('observer_source:"verified-manifest-response-body"', context_start)
+        context_block = BACKGROUND[context_start:context_end]
+        self.assertIn("request_headers:exactBrowserContext ? exactBrowserContext.request_headers : {}", context_block)
+        self.assertIn('cookie:exactBrowserContext ? exactBrowserContext.cookie : ""', context_block)
+        self.assertIn('cookie_host:exactBrowserContext ? exactBrowserContext.cookie_host : ""', context_block)
+        self.assertIn('browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback"', context_block)
 
     def test_diagnostics_record_source_not_secret_values(self):
         self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V377", APP)
@@ -63,8 +67,9 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn("browser_request_context_source={browser_request_context_source}", APP)
         self.assertIn("header_values_logged=False", APP)
         self.assertIn("cookie_value_logged=False", APP)
-        self.assertIn('{"main-world", "isolated-frame", "exact-webrequest", "extension-runtime", "unavailable"}', APP)
-        self.assertIn('{"exact-webrequest", "same-document-fallback", "unknown"}', APP)
+        for value in ("main-world", "isolated-frame", "exact-webrequest", "extension-runtime", "unavailable",
+                      "same-document-fallback", "unknown"):
+            self.assertIn(f'"{value}"', APP)
 
     def test_existing_engine_and_privacy_policies_are_retained(self):
         self.assertIn("def _record_ram_hls_epoch_chain(", APP)

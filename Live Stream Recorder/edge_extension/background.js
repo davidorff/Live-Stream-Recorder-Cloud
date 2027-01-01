@@ -2131,16 +2131,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const exactBrowserContext = getMissavManifestRequestContextV378(tabId, frameId, requestDocumentId, url, pageUrl);
     const bridgeUserAgent = safeMissavUserAgentV377(message.user_agent);
     const exactRequestUserAgent = safeMissavUserAgentV377(exactBrowserContext && exactBrowserContext.user_agent);
+    const exactRequestUserAgentSource = String(exactBrowserContext && exactBrowserContext.user_agent_context_source || "exact-webrequest");
     const registeredFrame = v350FindScopeFrame({tabId,frameId});
     const registeredFrameUserAgent = safeMissavUserAgentV377(registeredFrame && registeredFrame.user_agent);
     const runtimeUserAgent = safeMissavUserAgentV377(typeof navigator !== "undefined" ? navigator.userAgent : "");
-    const observedUserAgent = bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent;
+    const observedUserAgent = bridgeUserAgent ||
+      (exactRequestUserAgentSource === "exact-webrequest" ? exactRequestUserAgent : "") ||
+      registeredFrameUserAgent || exactRequestUserAgent || runtimeUserAgent;
     const bridgeUserAgentSource = String(message.user_agent_context_source || "").toLowerCase();
     const userAgentContextSource = bridgeUserAgent
       ? (["main-world", "isolated-frame"].includes(bridgeUserAgentSource) ? bridgeUserAgentSource : "main-world")
-      : (exactRequestUserAgent
-        ? String(exactBrowserContext && exactBrowserContext.user_agent_context_source || "exact-webrequest")
-        : (registeredFrameUserAgent ? "registered-frame" : (runtimeUserAgent ? "extension-runtime" : "unavailable")));
+      : (exactRequestUserAgent && exactRequestUserAgentSource === "exact-webrequest"
+        ? "exact-webrequest"
+        : (registeredFrameUserAgent
+          ? "registered-frame"
+          : (exactRequestUserAgent ? exactRequestUserAgentSource : (runtimeUserAgent ? "extension-runtime" : "unavailable"))));
     rememberObservedMediaHint(url, tabId, frameId, {
       protocol, mime, source_type:sourceType, page_url:pageUrl, origin:pageOrigin,
       user_agent:observedUserAgent

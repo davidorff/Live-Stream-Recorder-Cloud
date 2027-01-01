@@ -51,8 +51,8 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         end = BACKGROUND.index("const bodyVerified =", start)
         block = BACKGROUND[start:end]
         self.assertIn("getMissavManifestRequestContextV378(tabId, frameId, requestDocumentId, url, pageUrl)", block)
-        self.assertIn("bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent", block)
-        self.assertIn("bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent", block)
+        self.assertIn("registeredFrameUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
+        self.assertIn("registeredFrameUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
         self.assertNotIn("appendBuffer", block)
         self.assertNotIn("SourceBuffer", block)
         context_start = BACKGROUND.index("const contextFallbackFields = []", start)

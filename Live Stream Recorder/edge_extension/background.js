@@ -3014,12 +3014,12 @@ function applyResponseOnlyHlsContextFallback(requestInfo, sourcePageUrl, protoco
   if (!["http:", "https:"].includes(page.protocol) || !page.hostname) return effective;
 
   const fallbackFields = [];
-  if (!/^https?:\\/\\//i.test(String(effective.referer || ""))) {
+  if (!/^https?:\/\//i.test(String(effective.referer || ""))) {
     // Preserve the same page path but omit query values and fragments.
     effective.referer = page.origin + (page.pathname || "/");
     fallbackFields.push("referer");
   }
-  if (!/^https?:\\/\\//i.test(String(effective.origin || ""))) {
+  if (!/^https?:\/\//i.test(String(effective.origin || ""))) {
     effective.origin = page.origin;
     fallbackFields.push("origin");
   }

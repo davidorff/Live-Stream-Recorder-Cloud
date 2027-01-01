@@ -92,7 +92,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V376"
+APP_VERSION = "V377"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -18813,6 +18813,14 @@ class Handler(BaseHTTPRequestHandler):
                 user_agent = ""
             else:
                 user_agent = user_agent[:1024] if not any(ch in user_agent for ch in "\\r\\n") else ""
+            user_agent_context_source = str(obj.get("user_agent_context_source") or "unknown").strip().lower()
+            if user_agent_context_source not in {
+                "main-world", "isolated-frame", "exact-webrequest", "extension-runtime", "unavailable"
+            }:
+                user_agent_context_source = "unknown"
+            browser_request_context_source = str(obj.get("browser_request_context_source") or "unknown").strip().lower()
+            if browser_request_context_source not in {"exact-webrequest", "same-document-fallback", "unknown"}:
+                browser_request_context_source = "unknown"
             _response_fallback_fields = obj.get("response_context_fallback_fields", [])
             if not isinstance(_response_fallback_fields, list):
                 _response_fallback_fields = []
@@ -18828,11 +18836,13 @@ class Handler(BaseHTTPRequestHandler):
                 _profile_host = (urlsplit(url).hostname or "").lower()
                 _profile_cookie_host = str(obj.get("cookie_host") or "").strip().lower()
                 hls_diag(
-                    "HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V368", url,
+                    "HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V377", url,
                     f"tab_id={detected_tab_id}; frame_id={detected_frame_id}; "
                     f"document_id_present={bool(frame_document_id)}; "
                     f"referer_present={bool(referer)}; origin_present={bool(origin)}; "
                     f"user_agent_present={bool(user_agent)}; "
+                    f"user_agent_context_source={user_agent_context_source}; "
+                    f"browser_request_context_source={browser_request_context_source}; "
                     f"response_fallback_fields={','.join(_response_fallback_fields) or 'none'}; "
                     f"response_fallback_scope={'same-document-nonsecret' if _response_fallback_fields else 'none'}; "
                     f"request_header_names={','.join(_profile_header_names) or 'none'}; "

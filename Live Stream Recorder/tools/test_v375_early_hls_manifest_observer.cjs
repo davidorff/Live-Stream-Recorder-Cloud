@@ -116,7 +116,7 @@ test("extensionless text playlist is detected before media-frame registration", 
   const h=harness();
   const response=fakeResponse("https://c.surrit.com/p/opaque","text/plain",
     "#EXTM3U\n#EXTINF:6.0,\nseg.ts\n");
-  h.window.fetch=()=>Promise.resolve(response);
+  h.setFetch(()=>Promise.resolve(response));
   h.window.__LSR_MEDIA_OBSERVER_SCOPE_ACTIVE_V350__=undefined;
   await h.window.fetch("https://c.surrit.com/p/opaque");
   await flush();

@@ -1,4 +1,5 @@
 name: LSR V377 missav browser request context recovery
+# V377 validation rerun after tightening pre-registration request-context scope
 
 on:
   push:

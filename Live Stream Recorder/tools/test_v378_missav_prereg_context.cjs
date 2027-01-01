@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const background = fs.readFileSync(path.join(root, "edge_extension/background.js"), "utf8");
+const frameBridge = fs.readFileSync(path.join(root, "edge_extension/player_network_trace_bridge.js"), "utf8");
+const mediaBridge = fs.readFileSync(path.join(root, "edge_extension/media_observer_bridge.js"), "utf8");
+const playerState = fs.readFileSync(path.join(root, "edge_extension/player_state_diagnostics_main.js"), "utf8");
+const app = fs.readFileSync(path.join(root, "app.py"), "utf8");
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "edge_extension/manifest.json"), "utf8"));
+
+const gateStart = background.indexOf("function v350ShouldObserveNetwork(details)");
+const gateEnd = background.indexOf("\nfunction v350TrimScopeFrames", gateStart);
+assert.ok(gateStart >= 0 && gateEnd > gateStart);
+const gate = background.slice(gateStart, gateEnd);
+assert.match(gate, /if \(row\) return tabId === V350_ACTIVE_TAB_ID \|\| row\.recording_active === true/);
+assert.match(gate, /\(tabId === V350_ACTIVE_TAB_ID \|\| v350IntentActive\(tabId\)\) &&\s+isMissavManifestRequestScopeV377\(details\)/);
+assert.match(background, /requestHost === "c\.surrit\.com"/);
+assert.match(background, /pageHost === "missav123\.com"/);
+assert.match(background, /\["xmlhttprequest", "other"\]\.includes\(requestType\)/);
+assert.match(background, /\["GET", "HEAD"\]\.includes\(method\)/);
+
+assert.match(background, /row\.user_agent = registeredUserAgent/);
+assert.match(frameBridge, /type:"LSR_PLAYER_NETWORK_TRACE_REGISTER"[^\n]*user_agent:String\(navigator\.userAgent\|\|""\)/);
+assert.match(mediaBridge, /user_agent:String\(event\.data\.user_agent \|\| \(typeof navigator !== "undefined" \? navigator\.userAgent : ""\)\)/);
+assert.match(background, /const registeredFrameUserAgent = safeMissavUserAgentV377\(scopeFrame\.user_agent\)/);
+
+assert.match(background, /function getMissavManifestRequestContextV378\(/);
+assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, documentId, url\)/);
+assert.match(background, /currentFrame\.document_id !== currentDocumentId/);
+assert.match(background, /currentFrame\.page_identity !== currentPageIdentity/);
+assert.match(background, /row\.url !== requestUrl\.href/);
+assert.match(background, /seenAt < registeredAt - 8000/);
+assert.match(background, /cookie:""/);
+assert.match(background, /browser_request_context_source:"exact-webrequest-pre-registration"/);
+assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378/);
+assert.match(app, /pre_registration_context=\{pre_registration_context\}/);
+assert.equal(manifest.name, "LiveStream Recorder Bridge V378");
+assert.equal(manifest.version, "0.60.0");
+assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V378");
+
+for (const stage of ['"play"', '"seeking"', '"seeked"', '"ratechange"']) {
+  assert.ok(playerState.includes(stage), "player state observer includes " + stage);
+  assert.ok(background.includes(stage), "background accepts " + stage);
+}
+assert.ok(!/\bvideo\.pause\s*\(/.test(playerState));
+assert.ok(!/\bvideo\.play\s*\(/.test(playerState));
+assert.ok(!/\bvideo\.currentTime\s*=/.test(playerState));
+assert.ok(!background.includes("chrome.debugger"));
+assert.ok(!manifest.permissions.includes("debugger"));
+assert.ok(background.includes("definitely-not-a-source-marker") === false);
+process.stdout.write("PASS selected/armed Missav pre-registration gate remains host/type/method restricted\n");
+process.stdout.write("PASS same-frame Edge User-Agent fallback is supplied by the isolated frame and registration\n");
+process.stdout.write("PASS Worker documentId mismatch fallback requires same tab/frame/page/full URL and a narrow time window\n");
+process.stdout.write("PASS pre-registration context fallback never reuses Cookie\n");
+process.stdout.write("PASS play/seek/ratechange diagnostics are passive and do not alter video playback\n");

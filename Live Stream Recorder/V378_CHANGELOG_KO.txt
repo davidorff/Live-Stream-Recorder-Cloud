@@ -15,8 +15,9 @@ V378 변경
 3. Worker documentId와 소유 페이지 documentId가 다를 수 있는 경우를 보완했다. 현재 등록된 동일 tab/frame/document와 동일 Missav 페이지 경로, 정확한 전체 Manifest URL, 등록 전후 제한 시간 및 c.surrit.com 호스트가 모두 일치할 때만 요청 헤더 메타데이터를 재사용한다. 이 fallback은 Cookie를 비운 상태로 전달한다.
 4. page URL의 query/fragment를 보관하지 않는 path-only 페이지 식별자를 사용한다. 브라우저 요청의 initiator가 origin만 제공할 때에는 동일 탭·프레임과 정확한 전체 Manifest URL 및 시간 창이 추가로 일치해야 한다.
 5. 사용자가 실제 녹화를 시작해 recording_active가 확인된 뒤, 90초 이내에 보관된 동일 Manifest URL이 있으면 최대 3회, 5초 간격으로 해당 URL의 프레임 한정 Cookie 조회를 시도하고 검증된 HLS 후보를 다시 전달한다. 녹화 활성화 전에는 Cookie를 조회하지 않는다.
-6. V378 컨텍스트 진단은 user_agent_context_source, browser_request_context_source, pre_registration_context 및 헤더 이름만 기록한다. 실제 User-Agent/헤더/Cookie 값, 전체 서명 URL과 query, Authorization, 미디어 payload는 기록하지 않는다.
-7. 플레이어 상태 감지에 play, seeking, seeked, ratechange 이벤트를 추가하고 playback_rate/default_playback_rate를 기록한다. 이는 관찰 전용이며 video.play(), video.pause(), currentTime 변경을 호출하지 않는다.
+6. 최초 HLS 사전검사가 HTTP 403으로 실패한 경우, 더 최신의 동일 플레이어·동일 논리 스트림 브라우저 요청 컨텍스트가 실제로 도착했을 때만 최대 5초 기다린 뒤 1회 재검사한다. 새로운 컨텍스트가 없으면 재시도하지 않는다. 기존 HTTP 400 단일 컨텍스트 재시도 동작은 유지한다.
+7. V378 컨텍스트 진단은 user_agent_context_source, browser_request_context_source, pre_registration_context 및 헤더 이름만 기록한다. 실제 User-Agent/헤더/Cookie 값, 전체 서명 URL과 query, Authorization, 미디어 payload는 기록하지 않는다.
+8. 플레이어 상태 감지에 play, seeking, seeked, ratechange 이벤트를 추가하고 playback_rate/default_playback_rate를 기록한다. 이는 관찰 전용이며 video.play(), video.pause(), currentTime 변경을 호출하지 않는다.
 
 보존 사항
 - GitHub-hosted Cloud Actions만 사용한다. 로컬 Windows/PowerShell 빌드와 self-hosted runner는 사용하지 않는다.

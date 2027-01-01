@@ -672,6 +672,8 @@ function rememberMissavManifestRequestContextV377(details, context, allowed) {
       ? {...context.request_headers} : {};
     missavManifestRequestContextV377.set(key, {
       seen_at:Date.now(), host:requestHost,
+      tab_id:tabId, frame_id:frameId, request_document_id:documentId,
+      url:requestUrl.href, page_url_identity:pageIdentity(pageUrl),
       referer:validWebUrl(context && context.referer) ? String(context.referer).slice(0, 4096) : "",
       origin:validWebUrl(context && context.origin) ? String(context.origin).slice(0, 2048) : "",
       user_agent:safeMissavUserAgentV377(context && context.user_agent),
@@ -700,6 +702,45 @@ function getMissavManifestRequestContextV377(tabId, frameId, documentId, url) {
     }
     return {...row, request_headers:row.request_headers && typeof row.request_headers === "object" ? {...row.request_headers} : {}};
   } catch (_) { return null; }
+}
+
+function getMissavManifestRequestContextV378(tabId, frameId, documentId, url, pageUrl) {
+  const exact = getMissavManifestRequestContextV377(tabId, frameId, documentId, url);
+  if (exact) return exact;
+  try {
+    const requestUrl = new URL(String(url || ""));
+    const requestHost = requestUrl.hostname.toLowerCase();
+    if (requestUrl.protocol !== "https:" ||
+        !(requestHost === "c.surrit.com" || requestHost.endsWith(".c.surrit.com"))) return null;
+    const currentFrame = v350FindScopeFrame({tabId,frameId});
+    const currentDocumentId = String(documentId || "").slice(0,256);
+    const currentPageIdentity = pageIdentity(String(pageUrl || ""));
+    if (!currentFrame || !currentDocumentId ||
+        currentFrame.document_id !== currentDocumentId ||
+        !currentPageIdentity || currentFrame.page_identity !== currentPageIdentity) return null;
+    const registeredAt = Number(currentFrame.registered_at || currentFrame.created_at || 0);
+    const now = Date.now();
+    for (const row of missavManifestRequestContextV377.values()) {
+      const seenAt = Number(row && row.seen_at || 0);
+      if (!row || Number(row.tab_id) !== Number(tabId) ||
+          Number(row.frame_id) !== Number(frameId) ||
+          row.host !== requestHost || row.url !== requestUrl.href ||
+          row.page_url_identity !== currentPageIdentity ||
+          now - seenAt > 30000 || seenAt < registeredAt - 8000) continue;
+      // Worker document IDs can differ from their owning page's frame document ID.
+      // This fallback is permitted only when the currently registered frame,
+      // page identity, full manifest URL and narrow request/registration time all match.
+      return {
+        ...row,
+        browser_request_context_source:"exact-webrequest-pre-registration",
+        request_headers:row.request_headers && typeof row.request_headers === "object"
+          ? {...row.request_headers} : {},
+        cookie:"",
+        cookie_host:""
+      };
+    }
+  } catch (_) {}
+  return null;
 }
 
 function rememberRequest(details, onReady) {
@@ -2074,7 +2115,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     let pageOrigin = "";
     try { pageOrigin = new URL(pageUrl).origin; } catch (_) {}
     const requestDocumentId = String(sender.documentId || "").slice(0, 256);
-    const exactBrowserContext = getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url);
+    const exactBrowserContext = getMissavManifestRequestContextV378(tabId, frameId, requestDocumentId, url, pageUrl);
     const bridgeUserAgent = safeMissavUserAgentV377(message.user_agent);
     const exactRequestUserAgent = safeMissavUserAgentV377(exactBrowserContext && exactBrowserContext.user_agent);
     const registeredFrame = v350FindScopeFrame({tabId,frameId});
@@ -2520,6 +2561,7 @@ async function v350RegisterMediaFrame(message,sender,sendResponse) {
     row.expires_at=now+V350_MEDIA_SCOPE_TTL_MS;
     row.media_element_present=mediaPresent;
     row.media_element_count=Math.max(0,Math.min(64,Number(message.media_element_count||0)));
+    row.page_identity = pageIdentity(String(sender.url || ""));
     const registeredUserAgent = safeMissavUserAgentV377(message.user_agent);
     if (registeredUserAgent) row.user_agent = registeredUserAgent;
     V350_MEDIA_SCOPE_FRAMES.set(key,row);

@@ -25,7 +25,7 @@ assert.match(background, /\["GET", "HEAD"\]\.includes\(method\)/);
 assert.match(background, /row\.user_agent = registeredUserAgent/);
 assert.match(frameBridge, /type:"LSR_PLAYER_NETWORK_TRACE_REGISTER"[^\n]*user_agent:String\(navigator\.userAgent\|\|""\)/);
 assert.match(mediaBridge, /user_agent:String\(event\.data\.user_agent \|\| \(typeof navigator !== "undefined" \? navigator\.userAgent : ""\)\)/);
-assert.match(background, /const registeredFrameUserAgent = safeMissavUserAgentV377\(scopeFrame\.user_agent\)/);
+assert.match(background, /const registeredFrameUserAgent = scopeFrame\s*\n\s*\? safeMissavUserAgentV377\(scopeFrame\.user_agent\)/);
 assert.match(background, /exactRequestUserAgentSource === "exact-webrequest" \? exactRequestUserAgent/);
 assert.match(background, /registeredFrameUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
 assert.match(background, /registeredUserAgent \? "registered-frame"/);

@@ -2653,12 +2653,19 @@ function refreshMissavManifestContextForRecordingFrameV378(tabId, frameId, docum
       if (Number(row.refresh_attempts || 0) >= 3) continue;
       row.last_refresh_at = now;
       row.refresh_attempts = Math.min(3, Number(row.refresh_attempts || 0) + 1);
+      const cachedUserAgent = safeMissavUserAgentV377(row.user_agent);
+      const registeredUserAgent = safeMissavUserAgentV377(frameRow.user_agent);
+      const useExactHeaderUserAgent = cachedUserAgent &&
+        String(row.user_agent_context_source || "") === "exact-webrequest";
+      const refreshedUserAgent = useExactHeaderUserAgent ? cachedUserAgent : (registeredUserAgent || cachedUserAgent);
+      const refreshedUserAgentSource = useExactHeaderUserAgent ? "exact-webrequest" :
+        (registeredUserAgent ? "registered-frame" : String(row.user_agent_context_source || "unavailable"));
       const context = {
         page_url:pageUrl,
         referer:validWebUrl(row.referer) ? row.referer : pageUrl,
         origin:validWebUrl(row.origin) ? row.origin : new URL(pageUrl).origin,
-        user_agent:safeMissavUserAgentV377(row.user_agent || frameRow.user_agent),
-        user_agent_context_source:String(row.user_agent_context_source || (frameRow.user_agent ? "registered-frame" : "unavailable")),
+        user_agent:refreshedUserAgent,
+        user_agent_context_source:refreshedUserAgentSource,
         browser_request_context_source:String(row.browser_request_context_source || "exact-webrequest-pre-registration"),
         pre_registration_context:true,
         request_headers:row.request_headers && typeof row.request_headers === "object" ? {...row.request_headers} : {},

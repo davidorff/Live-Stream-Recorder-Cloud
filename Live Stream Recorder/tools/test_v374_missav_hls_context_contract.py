@@ -15,10 +15,17 @@ HLS_CONTEXT = (ROOT / "hls_browser_context.py").read_text(encoding="utf-8")
 
 class V374MissavHlsContextContractTests(unittest.TestCase):
     def test_versioned_app_and_bridge_manifest(self):
-        self.assertIn('APP_VERSION = "V374"', APP)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V374")
-        self.assertEqual(MANIFEST["version"], "0.56.0")
-        self.assertEqual(MANIFEST["action"]["default_title"], "LiveStream Recorder Bridge V374")
+        # This V374 contract suite also runs against cumulative successor overlays.
+        if 'APP_VERSION = "V375"' in APP:
+            expected_name = "LiveStream Recorder Bridge V375"
+            expected_version = "0.57.0"
+        else:
+            expected_name = "LiveStream Recorder Bridge V374"
+            expected_version = "0.56.0"
+        self.assertIn(f'APP_VERSION = "{expected_name.split()[-1]}"', APP)
+        self.assertEqual(MANIFEST["name"], expected_name)
+        self.assertEqual(MANIFEST["version"], expected_version)
+        self.assertEqual(MANIFEST["action"]["default_title"], expected_name)
         self.assertNotIn("debugger", MANIFEST.get("permissions", []))
         self.assertNotIn("chrome.debugger", BACKGROUND)
 

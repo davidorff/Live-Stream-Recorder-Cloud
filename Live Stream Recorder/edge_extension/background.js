@@ -2994,6 +2994,51 @@ async function resolveHlsFrameContext(details) {
   };
 }
 
+function applyResponseOnlyHlsContextFallback(requestInfo, sourcePageUrl, protocol) {
+  const effective = {...(requestInfo && typeof requestInfo === "object" ? requestInfo : {})};
+  const observer = String(effective.observer_source || "");
+  if (String(protocol || "").toLowerCase() !== "hls" || observer !== "response-mime") {
+    return effective;
+  }
+
+  // A response-only webRequest callback can arrive when onBeforeSendHeaders did
+  // not produce a requestContext row (for example, the player frame registered
+  // just after its manifest request started). Reconstruct only non-secret,
+  // document-bound browser context. Never synthesize cookies or auth headers.
+  let page;
+  try {
+    page = new URL(String(sourcePageUrl || effective.page_url || ""));
+  } catch (_) {
+    return effective;
+  }
+  if (!["http:", "https:"].includes(page.protocol) || !page.hostname) return effective;
+
+  const fallbackFields = [];
+  if (!/^https?:\\/\\//i.test(String(effective.referer || ""))) {
+    // Preserve the same page path but omit query values and fragments.
+    effective.referer = page.origin + (page.pathname || "/");
+    fallbackFields.push("referer");
+  }
+  if (!/^https?:\\/\\//i.test(String(effective.origin || ""))) {
+    effective.origin = page.origin;
+    fallbackFields.push("origin");
+  }
+  if (!String(effective.user_agent || "").trim()) {
+    const userAgent = typeof navigator !== "undefined"
+      ? String(navigator.userAgent || "").slice(0, 1024)
+      : "";
+    if (userAgent) {
+      effective.user_agent = userAgent;
+      fallbackFields.push("user_agent");
+    }
+  }
+  if (fallbackFields.length) {
+    effective.response_context_fallback = "same-document-nonsecret";
+    effective.response_context_fallback_fields = fallbackFields;
+  }
+  return effective;
+}
+
 function sendDetected(details, requestInfo = {}, protocol = "hls", mediaMeta = {}) {
   if (!/^https?:/i.test(details.url)) return;
   // Record real webRequest observations synchronously before any tab/frame API awaits.
@@ -3050,8 +3095,11 @@ function sendDetected(details, requestInfo = {}, protocol = "hls", mediaMeta = {
       ? normalizedSocialVodExtractorPage(requestInfo.page_url || details.url)
       : chooseSourcePageUrl(requestInfo, tab);
     if (protocol === "extractor" && !sourcePageUrl) return;
+    const effectiveRequestInfo = applyResponseOnlyHlsContextFallback(
+      requestInfo, sourcePageUrl, protocol
+    );
     if (protocol === "dash") {
-      rememberObservedDashFrameContext(details, {...requestInfo, page_url:sourcePageUrl});
+      rememberObservedDashFrameContext(details, {...effectiveRequestInfo, page_url:sourcePageUrl});
     }
     let cachedPageTitle = "";
     try { cachedPageTitle = await getCachedPageTitle(details.tabId, sourcePageUrl || (tab && tab.url) || ""); } catch (_) {}
@@ -3079,7 +3127,7 @@ function sendDetected(details, requestInfo = {}, protocol = "hls", mediaMeta = {
     const frameKey = stablePlayerFrame;
     const seenKey = `${pageKey}\n${frameKey}\n${details.url}`;
     const now = Date.now();
-    const fingerprint = requestContextFingerprint({...requestInfo, ...playerFrameContext});
+    const fingerprint = requestContextFingerprint({...effectiveRequestInfo, ...playerFrameContext});
     const old = seen.get(seenKey);
     const contextChanged = !old || old.fingerprint !== fingerprint;
 
@@ -3097,7 +3145,7 @@ function sendDetected(details, requestInfo = {}, protocol = "hls", mediaMeta = {
     }
 
     const payload = {
-      ...requestInfo, ...playerFrameContext,
+      ...effectiveRequestInfo, ...playerFrameContext,
       page_url:sourcePageUrl, token:TOKEN, url:details.url, title,
       tab_id:Number.isInteger(details.tabId) ? details.tabId : -1,
       frame_id:Number.isInteger(details.frameId) ? details.frameId : -1,
@@ -3107,7 +3155,7 @@ function sendDetected(details, requestInfo = {}, protocol = "hls", mediaMeta = {
         observed_at:new Date().toISOString(),
         bridge_version:HLS_BRIDGE_VERSION,
         bridge_manifest_version:HLS_BRIDGE_MANIFEST_VERSION,
-        observer_source:String(requestInfo.observer_source || "unknown").slice(0, 40),
+        observer_source:String(effectiveRequestInfo.observer_source || "unknown").slice(0, 40),
         url_fingerprint:await fingerprintHlsUrl(details.url)
       } : {}),
       ...(mediaMeta.mime ? {mime:mediaMeta.mime} : {}),

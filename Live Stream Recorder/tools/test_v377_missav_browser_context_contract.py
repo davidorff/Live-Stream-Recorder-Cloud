@@ -32,6 +32,8 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn("const missavManifestRequestContextV377 = new Map()", BACKGROUND)
         self.assertIn("MISSAV_MANIFEST_CONTEXT_TTL_V377_MS = 90 * 1000", BACKGROUND)
         self.assertIn("MISSAV_MANIFEST_CONTEXT_MAX_V377 = 192", BACKGROUND)
+        self.assertIn("function isMissavManifestRequestScopeV377(details)", BACKGROUND)
+        self.assertIn("browserContextAllowedForV377 = browserContextAllowed || isMissavManifestRequestScopeV377(details)", BACKGROUND)
         self.assertIn("pruneMissavManifestRequestContextV377()", BACKGROUND)
         self.assertNotIn("chrome.storage.local", BACKGROUND[BACKGROUND.index("const missavManifestRequestContextV377"):BACKGROUND.index("function rememberRequest(details, onReady)")])
 
@@ -42,7 +44,7 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn('pageHost === "missav123.com"', BACKGROUND)
         self.assertIn('!["xmlhttprequest", "other"].includes(requestType)', BACKGROUND)
         self.assertIn('!["GET", "HEAD"].includes(method)', BACKGROUND)
-        self.assertIn("rememberMissavManifestRequestContextV377(details, context, browserContextAllowed)", BACKGROUND)
+        self.assertIn("rememberMissavManifestRequestContextV377(details, context, browserContextAllowedForV377)", BACKGROUND)
 
     def test_only_exact_observed_context_is_forwarded(self):
         start = BACKGROUND.index("const requestDocumentId = String(sender.documentId")

@@ -50,9 +50,9 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         start = BACKGROUND.index("const requestDocumentId = String(sender.documentId")
         end = BACKGROUND.index("const bodyVerified =", start)
         block = BACKGROUND[start:end]
-        self.assertIn("getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url)", block)
-        self.assertIn("bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
-        self.assertIn("bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent", block)
+        self.assertIn("getMissavManifestRequestContextV378(tabId, frameId, requestDocumentId, url, pageUrl)", block)
+        self.assertIn("bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent", block)
+        self.assertIn("bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent", block)
         self.assertNotIn("appendBuffer", block)
         self.assertNotIn("SourceBuffer", block)
         context_start = BACKGROUND.index("const contextFallbackFields = []", start)
@@ -61,7 +61,7 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn("request_headers:exactBrowserContext ? exactBrowserContext.request_headers : {}", context_block)
         self.assertIn('cookie:exactBrowserContext ? exactBrowserContext.cookie : ""', context_block)
         self.assertIn('cookie_host:exactBrowserContext ? exactBrowserContext.cookie_host : ""', context_block)
-        self.assertIn('browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback"', context_block)
+        self.assertIn("browser_request_context_source:exactBrowserContext", context_block)
 
     def test_diagnostics_record_source_not_secret_values(self):
         self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378", APP)
@@ -70,7 +70,7 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn("header_values_logged=False", APP)
         self.assertIn("cookie_value_logged=False", APP)
         for value in ("main-world", "isolated-frame", "exact-webrequest", "extension-runtime", "unavailable",
-                      "same-document-fallback", "unknown"):
+                      "registered-frame", "same-document-fallback", "exact-webrequest-pre-registration", "unknown"):
             self.assertIn(f'"{value}"', APP)
 
     def test_existing_engine_and_privacy_policies_are_retained(self):

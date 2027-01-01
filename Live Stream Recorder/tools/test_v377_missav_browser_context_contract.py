@@ -39,7 +39,7 @@ class V377MissavBrowserContextTests(unittest.TestCase):
 
     def test_exact_origin_and_document_scope(self):
         self.assertIn("missavManifestRequestContextKeyV377(tabId, frameId, documentId, requestUrl.href)", BACKGROUND)
-        self.assertIn("getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url)", BACKGROUND)
+        self.assertIn("getMissavManifestRequestContextV378(tabId, frameId, requestDocumentId, url, pageUrl)", BACKGROUND)
         self.assertIn('requestHost === "c.surrit.com"', BACKGROUND)
         self.assertIn('pageHost === "missav123.com"', BACKGROUND)
         self.assertIn('!["xmlhttprequest", "other"].includes(requestType)', BACKGROUND)

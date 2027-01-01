@@ -150,6 +150,7 @@ jobs:
           print("V379_OVERLAY_SHA256=" + digest)
           print("V379_OVERLAY_BYTES=" + str(archive.stat().st_size))
           print("V379_OVERLAY_FILES=" + str(len(expected)))
+          PY
 
       - name: Upload V379 source overlay (1-day retention)
         if: always()

@@ -434,7 +434,7 @@
       "    const pathCandidate = /\\.(?:m3u8?|m3u)$/i.test(parsed.pathname);",
       "    if (!(mpegUrl || textCandidate || pathCandidate)) return \"\";",
       "    if (/^(?:video\\/|image\\/|font\\/)/i.test(mime)) return \"\";",
-      "    if (/^audio\\/(?!x-mpegurl)/i.test(mime)) return \"\";",
+      "    if (/^audio\\//i.test(mime) && !mpegUrl) return \"\";",
       "    if (/^(?:application\\/(?:json|javascript|wasm|pdf)|text\\/(?:html|css|javascript))$/i.test(mime)) return \"\";",
       "    if (/\\.(?:ts|m4s|mp4|m4a|cmfv|cmfa|fmp4|mp4f|aac|jpg|jpeg|png|webp|gif|avif|woff2?|ttf|otf|js|mjs|css)$/i.test(parsed.pathname)) return \"\";",
       "    return url;",

@@ -621,6 +621,31 @@ function pruneMissavManifestRequestContextV377(now = Date.now()) {
     missavManifestRequestContextV377.delete(missavManifestRequestContextV377.keys().next().value);
   }
 }
+function isMissavManifestRequestScopeV377(details) {
+  try {
+    const tabId = Number(details && details.tabId);
+    const frameId = Number(details && details.frameId);
+    const documentId = String(details && details.documentId || "").slice(0, 256);
+    const rawUrl = String(details && details.url || "");
+    const pageUrl = validWebUrl(details && details.documentUrl)
+      ? String(details.documentUrl)
+      : (validWebUrl(details && details.initiator) ? String(details.initiator) : "");
+    const requestUrl = new URL(rawUrl);
+    const pageHost = new URL(pageUrl).hostname.toLowerCase();
+    const requestHost = requestUrl.hostname.toLowerCase();
+    const requestType = String(details && details.type || "").toLowerCase();
+    const method = String(details && details.method || "GET").toUpperCase();
+    return Number.isInteger(tabId) && tabId >= 0 &&
+      Number.isInteger(frameId) && frameId >= 0 && !!documentId &&
+      requestUrl.protocol === "https:" &&
+      (requestHost === "c.surrit.com" || requestHost.endsWith(".c.surrit.com")) &&
+      (pageHost === "missav123.com" || pageHost.endsWith(".missav123.com")) &&
+      ["xmlhttprequest", "other"].includes(requestType) &&
+      ["GET", "HEAD"].includes(method);
+  } catch (_) {
+    return false;
+  }
+}
 function rememberMissavManifestRequestContextV377(details, context, allowed) {
   try {
     if (!allowed) return false;
@@ -715,6 +740,10 @@ function rememberRequest(details, onReady) {
     v350IntentActive(Number(details.tabId)) ||
     recordingFrame
   );
+  // V377 may collect non-secret context for a verified Missav manifest request
+  // before the player frame has been registered. This remains exact-origin scoped;
+  // cookies are still controlled independently by recordingFrame below.
+  const browserContextAllowedForV377 = browserContextAllowed || isMissavManifestRequestScopeV377(details);
   const rawRequestCookie = recordingFrame && knownMediaPath ? safeHeader(headers, 'cookie') : '';
   trimDashResourceContextMaps();
   const dashLookupFrame = dashResourceRequest ? dashFrameContextKey(details.tabId, details.frameId) : "";
@@ -743,12 +772,12 @@ function rememberRequest(details, onReady) {
     referer: refererHeader || documentUrl || initiator,
     page_url: documentUrl,
     initiator,
-    origin: browserContextAllowed ? safeHeader(headers, 'origin') : '',
+    origin: browserContextAllowedForV377 ? safeHeader(headers, 'origin') : '',
     // Chrome may omit User-Agent from webRequest requestHeaders. navigator.userAgent
     // provides the actual installed Edge UA instead of a generic fallback.
-    user_agent: browserContextAllowed ? (safeHeader(headers, 'user-agent') || (typeof navigator !== 'undefined' ? navigator.userAgent : '')) : '',
-    request_headers: browserContextAllowed ? safeMediaRequestHeaders(headers, signedHtmlKeyRequestCandidate && recordingFrame) : {},
-    range_header: browserContextAllowed ? safeHeader(headers, "range").slice(0,128) : "",
+    user_agent: browserContextAllowedForV377 ? (safeHeader(headers, 'user-agent') || (typeof navigator !== 'undefined' ? navigator.userAgent : '')) : '',
+    request_headers: browserContextAllowedForV377 ? safeMediaRequestHeaders(headers, signedHtmlKeyRequestCandidate && recordingFrame) : {},
+    range_header: browserContextAllowedForV377 ? safeHeader(headers, "range").slice(0,128) : "",
     cookie: rawRequestCookie,
     cookie_host: rawRequestCookie ? host : '',
     cookie_source:rawRequestCookie ? "request-header" : "none",
@@ -766,7 +795,7 @@ function rememberRequest(details, onReady) {
   requestContext.set(details.requestId, context);
   const finish = () => {
     context.cookie_lookup_done = true;
-    rememberMissavManifestRequestContextV377(details, context, browserContextAllowed);
+    rememberMissavManifestRequestContextV377(details, context, browserContextAllowedForV377);
     const pending = context.pending_ready_callbacks.splice(0);
     for (const callback of pending) {
       try { callback(context); } catch (_) {}

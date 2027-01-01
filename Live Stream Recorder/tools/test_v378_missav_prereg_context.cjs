@@ -40,7 +40,7 @@ assert.ok(background.includes("Number(row.refresh_attempts || 0) >= 3"));
 assert.match(background, /withCandidateCookieContext\(row\.url, context/);
 assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, documentId, url\)/);
 assert.match(background, /currentFrame\.document_id !== currentDocumentId/);
-assert.match(background, /currentFrame\.page_identity !== currentPageIdentity/);
+assert.match(background, /!\[currentPageIdentity, pageOriginIdentity\]\.includes\(currentFrame\.page_identity\)/);
 assert.match(background, /row\.url !== requestUrl\.href/);
 assert.match(background, /seenAt < registeredAt - 8000/);
 assert.match(background, /cookie:""/);

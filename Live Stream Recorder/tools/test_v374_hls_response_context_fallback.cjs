@@ -92,7 +92,7 @@ test("sendDetected uses the fallback context for its fingerprint and bridge payl
   assert.match(sendBlock, /\.\.\.effectiveRequestInfo, \.\.\.playerFrameContext/);
   assert.match(sendBlock, /observer_source:String\(effectiveRequestInfo\.observer_source/);
   const helperStart = background.indexOf("function applyResponseOnlyHlsContextFallback(");
-  const helperEnd = background.indexOf("\\nfunction sendDetected(", helperStart);
+  const helperEnd = background.indexOf(String.fromCharCode(10) + "function sendDetected(", helperStart);
   const helperBlock = background.slice(helperStart, helperEnd);
   assert.match(helperBlock, /response_context_fallback_fields/);
 });

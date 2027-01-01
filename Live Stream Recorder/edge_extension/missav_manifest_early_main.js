@@ -42,10 +42,10 @@
     let parsed;
     try { parsed = new URL(url); } catch (_) { return ""; }
     const mime = normalizedMime(rawMime);
-    if (/^(?:image|video|audio|font)\//i.test(mime)) return "";
+    if (/^(?:image|video|font)\//i.test(mime)) return "";
+    if (/^audio\//i.test(mime) && !mpegUrlMime) return "";
     if (/^(?:application\/(?:json|javascript|wasm|pdf)|text\/(?:css|html|javascript))$/i.test(mime)) return "";
     if (/\.(?:ts|m4s|mp4|m4a|cmfv|cmfa|fmp4|mp4f|aac|jpg|jpeg|png|webp|gif|avif|woff2?|ttf|otf|js|mjs|css)$/i.test(parsed.pathname)) return "";
-    const mpegUrlMime = /mpegurl|vnd\.apple\.mpegurl/i.test(mime);
     const textOrBinary = !mime || mime === "text/plain" ||
       mime === "application/octet-stream" || mime === "binary/octet-stream";
     const playlistPath = /\.(?:m3u8?|m3u)$/i.test(parsed.pathname);

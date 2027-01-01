@@ -27,12 +27,14 @@ assert.match(background, /function isMissavManifestRequestScopeV377\(details\)/)
 assert.match(background, /browserContextAllowedForV377 = browserContextAllowed \|\| isMissavManifestRequestScopeV377\(details\)/);
 assert.match(background, /missavManifestRequestContextKeyV377\(tabId, frameId, documentId, requestUrl\.href\)/);
 assert.match(background, /rememberMissavManifestRequestContextV377\(details, context, browserContextAllowedForV377\)/);
-assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, requestDocumentId, url\)/);
+assert.match(background, /getMissavManifestRequestContextV378\(tabId, frameId, requestDocumentId, url, pageUrl\)/);
 assert.match(background, /request_headers:exactBrowserContext \? exactBrowserContext\.request_headers : \{\}/);
 assert.match(background, /cookie:exactBrowserContext \? exactBrowserContext\.cookie : ""/);
-assert.match(background, /bridgeUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
+assert.match(background, /bridgeUserAgent \|\| exactRequestUserAgent \|\| registeredFrameUserAgent \|\| runtimeUserAgent/);
 assert.match(background, /user_agent_context_source:userAgentContextSource/);
 assert.match(background, /browser_request_context_source:exactBrowserContext\s*\?/);
+assert.match(background, /function refreshMissavManifestContextForRecordingFrameV378\(/);
+assert.match(background, /refreshMissavManifestContextForRecordingFrameV378\(\s*tabId, frameId, documentId, row\s*\)/);
 assert.match(app, /APP_VERSION = "V378"/);
 assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378/);
 assert.match(app, /user_agent_context_source=\{user_agent_context_source\}/);

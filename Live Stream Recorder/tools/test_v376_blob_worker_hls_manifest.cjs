@@ -192,6 +192,24 @@ async function run() {
   assert.equal(pageMessages.length,1,"worker metadata is relayed to the page bridge");
   assert.equal(pageMessages[0].candidate.observer_scope,"missav-worker-early-v376");
 
+  const audioXManifest=makeResponse(
+    "https://c.surrit.com/opaque/audio-x-mime",
+    "audio/x-mpegurl",
+    "#EXTM3U\n#EXT-X-TARGETDURATION:6\n"
+  );
+  const audioXResult=await executeWorkerBootstrap(bootstrapText,workerId,audioXManifest);
+  assert.equal(audioXResult.messages.filter(item=>item && item.type==="worker-hls-manifest").length,1,
+    "audio/x-mpegurl is accepted as a playlist MIME");
+
+  const audioManifest=makeResponse(
+    "https://c.surrit.com/opaque/audio-mime",
+    "audio/mpegurl",
+    "#EXTM3U\n#EXT-X-TARGETDURATION:6\n"
+  );
+  const audioResult=await executeWorkerBootstrap(bootstrapText,workerId,audioManifest);
+  assert.equal(audioResult.messages.filter(item=>item && item.type==="worker-hls-manifest").length,1,
+    "audio/mpegurl is accepted as a playlist MIME");
+
   const tsResponse=makeResponse(
     "https://c.surrit.com/opaque/segment",
     "video/mp2t",

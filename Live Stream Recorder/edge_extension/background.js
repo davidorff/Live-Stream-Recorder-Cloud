@@ -675,6 +675,9 @@ function rememberMissavManifestRequestContextV377(details, context, allowed) {
       referer:validWebUrl(context && context.referer) ? String(context.referer).slice(0, 4096) : "",
       origin:validWebUrl(context && context.origin) ? String(context.origin).slice(0, 2048) : "",
       user_agent:safeMissavUserAgentV377(context && context.user_agent),
+      user_agent_context_source:String(context && context.user_agent_context_source || "unknown").slice(0,40),
+      browser_request_context_source:String(context && context.browser_request_context_source || "unknown").slice(0,48),
+      pre_registration_context:context && context.pre_registration_context === true,
       request_headers:safeHeaders,
       cookie:cookie && cookieHost === requestHost ? cookie.slice(0, 16384) : "",
       cookie_host:cookie && cookieHost === requestHost ? requestHost : ""
@@ -744,6 +747,21 @@ function rememberRequest(details, onReady) {
   // before the player frame has been registered. This remains exact-origin scoped;
   // cookies are still controlled independently by recordingFrame below.
   const browserContextAllowedForV377 = browserContextAllowed || isMissavManifestRequestScopeV377(details);
+  const registeredFrameUserAgent = scopeFrame
+    ? safeMissavUserAgentV377(scopeFrame.user_agent) : "";
+  const requestHeaderUserAgent = safeMissavUserAgentV377(safeHeader(headers, "user-agent"));
+  const extensionRuntimeUserAgent = safeMissavUserAgentV377(
+    typeof navigator !== "undefined" ? navigator.userAgent : ""
+  );
+  const observedRequestUserAgent = requestHeaderUserAgent ||
+    registeredFrameUserAgent || extensionRuntimeUserAgent;
+  const observedRequestUserAgentSource = requestHeaderUserAgent
+    ? "exact-webrequest"
+    : (registeredFrameUserAgent ? "registered-frame"
+      : (extensionRuntimeUserAgent ? "extension-runtime" : "unavailable"));
+  const requestBrowserContextSource = isMissavManifestRequestScopeV377(details) && !scopeFrame
+    ? "exact-webrequest-pre-registration"
+    : (scopeFrame ? "exact-webrequest" : "unknown");
   const rawRequestCookie = recordingFrame && knownMediaPath ? safeHeader(headers, 'cookie') : '';
   trimDashResourceContextMaps();
   const dashLookupFrame = dashResourceRequest ? dashFrameContextKey(details.tabId, details.frameId) : "";
@@ -775,7 +793,10 @@ function rememberRequest(details, onReady) {
     origin: browserContextAllowedForV377 ? safeHeader(headers, 'origin') : '',
     // Chrome may omit User-Agent from webRequest requestHeaders. navigator.userAgent
     // provides the actual installed Edge UA instead of a generic fallback.
-    user_agent: browserContextAllowedForV377 ? (safeHeader(headers, 'user-agent') || (typeof navigator !== 'undefined' ? navigator.userAgent : '')) : '',
+    user_agent: browserContextAllowedForV377 ? observedRequestUserAgent : '',
+    user_agent_context_source:browserContextAllowedForV377 ? observedRequestUserAgentSource : "unavailable",
+    browser_request_context_source:browserContextAllowedForV377 ? requestBrowserContextSource : "unknown",
+    pre_registration_context:browserContextAllowedForV377 && !scopeFrame,
     request_headers: browserContextAllowedForV377 ? safeMediaRequestHeaders(headers, signedHtmlKeyRequestCandidate && recordingFrame) : {},
     range_header: browserContextAllowedForV377 ? safeHeader(headers, "range").slice(0,128) : "",
     cookie: rawRequestCookie,
@@ -2056,12 +2077,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const exactBrowserContext = getMissavManifestRequestContextV377(tabId, frameId, requestDocumentId, url);
     const bridgeUserAgent = safeMissavUserAgentV377(message.user_agent);
     const exactRequestUserAgent = safeMissavUserAgentV377(exactBrowserContext && exactBrowserContext.user_agent);
+    const registeredFrame = v350FindScopeFrame({tabId,frameId});
+    const registeredFrameUserAgent = safeMissavUserAgentV377(registeredFrame && registeredFrame.user_agent);
     const runtimeUserAgent = safeMissavUserAgentV377(typeof navigator !== "undefined" ? navigator.userAgent : "");
-    const observedUserAgent = bridgeUserAgent || exactRequestUserAgent || runtimeUserAgent;
+    const observedUserAgent = bridgeUserAgent || exactRequestUserAgent || registeredFrameUserAgent || runtimeUserAgent;
     const bridgeUserAgentSource = String(message.user_agent_context_source || "").toLowerCase();
     const userAgentContextSource = bridgeUserAgent
       ? (["main-world", "isolated-frame"].includes(bridgeUserAgentSource) ? bridgeUserAgentSource : "main-world")
-      : (exactRequestUserAgent ? "exact-webrequest" : (runtimeUserAgent ? "extension-runtime" : "unavailable"));
+      : (exactRequestUserAgent
+        ? String(exactBrowserContext && exactBrowserContext.user_agent_context_source || "exact-webrequest")
+        : (registeredFrameUserAgent ? "registered-frame" : (runtimeUserAgent ? "extension-runtime" : "unavailable")));
     rememberObservedMediaHint(url, tabId, frameId, {
       protocol, mime, source_type:sourceType, page_url:pageUrl, origin:pageOrigin,
       user_agent:observedUserAgent
@@ -2091,7 +2116,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         origin:observedOrigin || pageOrigin,
         user_agent:observedUserAgent,
         user_agent_context_source:userAgentContextSource,
-        browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback",
+        browser_request_context_source:exactBrowserContext
+          ? String(exactBrowserContext.browser_request_context_source || "exact-webrequest")
+          : "same-document-fallback",
+        pre_registration_context:!!(exactBrowserContext && exactBrowserContext.pre_registration_context),
         request_headers:exactBrowserContext ? exactBrowserContext.request_headers : {},
         cookie:exactBrowserContext ? exactBrowserContext.cookie : "",
         cookie_host:exactBrowserContext ? exactBrowserContext.cookie_host : "",
@@ -2133,8 +2161,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const sourceKind = String(d.source_kind || "");
     const extension = String(d.media_extension || ".unknown").toLowerCase();
     const allowedStages = new Set([
-      "initial","loadstart","loadedmetadata","loadeddata","canplay","playing",
-      "waiting","stalled","suspend","abort","emptied","error","pause"
+      "initial","loadstart","loadedmetadata","loadeddata","canplay","play","playing",
+      "waiting","stalled","suspend","abort","emptied","error","pause",
+      "seeking","seeked","ratechange"
     ]);
     const allowedKinds = new Set(["http","blob","srcobject","empty","other"]);
     const allowedExtensions = new Set([
@@ -2428,8 +2457,12 @@ function v350ShouldObserveNetwork(details) {
   const tabId = Number(details && details.tabId);
   if (!Number.isInteger(tabId) || tabId < 0) return false;
   const row = v350FindScopeFrame(details);
-  if (!row) return false;
-  return tabId === V350_ACTIVE_TAB_ID || row.recording_active === true;
+  if (row) return tabId === V350_ACTIVE_TAB_ID || row.recording_active === true;
+  // V378: the selected/armed Missav tab can expose its verified HLS manifest
+  // request before the video element/frame registration completes. Keep this
+  // pre-registration path limited to c.surrit.com GET/HEAD XHR/other requests.
+  return (tabId === V350_ACTIVE_TAB_ID || v350IntentActive(tabId)) &&
+    isMissavManifestRequestScopeV377(details);
 }
 function v350TrimScopeFrames(now = Date.now()) {
   for (const [key,row] of V350_MEDIA_SCOPE_FRAMES) {
@@ -2487,6 +2520,8 @@ async function v350RegisterMediaFrame(message,sender,sendResponse) {
     row.expires_at=now+V350_MEDIA_SCOPE_TTL_MS;
     row.media_element_present=mediaPresent;
     row.media_element_count=Math.max(0,Math.min(64,Number(message.media_element_count||0)));
+    const registeredUserAgent = safeMissavUserAgentV377(message.user_agent);
+    if (registeredUserAgent) row.user_agent = registeredUserAgent;
     V350_MEDIA_SCOPE_FRAMES.set(key,row);
     v350TrimScopeFrames(now);
     if (!row.injection_ready) {
@@ -2967,8 +3002,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V377";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.59.0";
+const HLS_BRIDGE_VERSION = "V378";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.60.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

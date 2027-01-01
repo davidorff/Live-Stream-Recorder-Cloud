@@ -1917,6 +1917,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const mime = String(candidate.mime || "").split(";", 1)[0].trim().toLowerCase().slice(0,128);
     const sourceType = String(candidate.source_type || "").slice(0,80);
     const type = sourceType.toLowerCase();
+    const observerScope = String(candidate.observer_scope || "").slice(0,48);
+    if (observerScope && observerScope !== "missav-early-v375") {
+      throw new Error("unsupported-observer-scope");
+    }
+    if (observerScope === "missav-early-v375") {
+      const pageUrlForScope = validWebUrl(sender.url) ? sender.url :
+        (sender.tab && validWebUrl(sender.tab.url) ? sender.tab.url : "");
+      let pageHostForScope = "", sourceHostForScope = "";
+      try { pageHostForScope = new URL(pageUrlForScope).hostname.toLowerCase(); } catch (_) {}
+      try { sourceHostForScope = parsed.hostname.toLowerCase(); } catch (_) {}
+      if (protocol !== "hls" || candidate.body_verified !== true ||
+          !/(^|\.)missav123\.com$/i.test(pageHostForScope) ||
+          !(sourceHostForScope === "c.surrit.com" || sourceHostForScope.endsWith(".c.surrit.com"))) {
+        throw new Error("missav-early-hls-scope-mismatch");
+      }
+    }
     const hlsEvidence = likelyPlaylistUrl(url) || /(?:mpegurl|vnd\.apple\.mpegurl)/i.test(mime) ||
       /(?:^|[^a-z])(?:hls|mpegurl|m3u8)(?:$|[^a-z])/i.test(type);
     const dashEvidence = isDashManifestUrl(url) || DASH_MIME.test(mime) ||
@@ -1939,6 +1955,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (protocol === "hls" || protocol === "dash") &&
       sourceType === ("manifest-body-" + protocol);
     if (bodyVerified) {
+      if (observerScope === "missav-early-v375") {
+        const frameKey = mediaFrameKey(tabId, frameId);
+        if (frameKey) recentHlsDetectionByFrame.set(frameKey, Date.now());
+      }
       const syntheticDetails = {
         url, tabId, frameId, documentUrl:pageUrl, initiator:pageOrigin,
         documentId:String(sender.documentId || "").slice(0,256),
@@ -2818,8 +2838,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V374";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.56.0";
+const HLS_BRIDGE_VERSION = "V375";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.57.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

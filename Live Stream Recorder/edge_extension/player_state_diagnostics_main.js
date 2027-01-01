@@ -89,7 +89,9 @@
       buffered_ranges:bufferedRanges,
       buffered_end_seconds:bufferedEnd,
       video_width:boundedNumber(video.videoWidth, 16384),
-      video_height:boundedNumber(video.videoHeight, 16384)
+      video_height:boundedNumber(video.videoHeight, 16384),
+      playback_rate:boundedNumber(video.playbackRate, 16, 1),
+      default_playback_rate:boundedNumber(video.defaultPlaybackRate, 16, 1)
     };
 
     const signature = [

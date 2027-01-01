@@ -627,8 +627,7 @@ function missavManifestPageIdentityV378(raw) {
     const host = page.hostname.toLowerCase();
     if (!["http:", "https:"].includes(page.protocol) ||
         !(host === "missav123.com" || host.endsWith(".missav123.com"))) return "";
-    let pathname = (page.pathname || "/").replace(/\\/+/g, "/");
-    if (pathname !== "/") pathname = pathname.replace(/\\/+$/, "") || "/";
+    const pathname = page.pathname || "/";
     return host + pathname;
   } catch (_) { return ""; }
 }

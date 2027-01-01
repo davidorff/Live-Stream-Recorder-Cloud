@@ -97,7 +97,8 @@
     const signature = [
       sample.stage, sample.source_kind, sample.ready_state, sample.network_state,
       Number(sample.paused), Number(sample.ended), Number(sample.seeking),
-      sample.error_code, sample.buffered_ranges, Math.floor(sample.buffered_end_seconds)
+      sample.error_code, sample.buffered_ranges, Math.floor(sample.buffered_end_seconds),
+      sample.playback_rate.toFixed(3), sample.default_playback_rate.toFixed(3)
     ].join("|");
     const now = Date.now();
     if (signature === state.lastSignature && now - state.lastSentAt < 1500) return;

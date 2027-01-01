@@ -31,7 +31,7 @@ assert.match(background, /function getMissavManifestRequestContextV378\(/);
 assert.match(background, /function missavManifestPageIdentityV378\(/);
 assert.match(background, /page_url_identity:missavManifestPageIdentityV378\(pageUrl\)/);
 assert.match(background, /function refreshMissavManifestContextForRecordingFrameV378\(/);
-assert.match(background, /refresh_attempts\) >= 3/);
+assert.ok(background.includes("Number(row.refresh_attempts || 0) >= 3"));
 assert.match(background, /withCandidateCookieContext\(row\.url, context/);
 assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, documentId, url\)/);
 assert.match(background, /currentFrame\.document_id !== currentDocumentId/);
@@ -53,6 +53,9 @@ for (const stage of ['"play"', '"seeking"', '"seeked"', '"ratechange"']) {
 assert.ok(!/\bvideo\.pause\s*\(/.test(playerState));
 assert.ok(!/\bvideo\.play\s*\(/.test(playerState));
 assert.ok(!/\bvideo\.currentTime\s*=/.test(playerState));
+assert.ok(playerState.includes("sample.playback_rate.toFixed(3)"));
+assert.ok(playerState.includes("sample.default_playback_rate.toFixed(3)"));
+assert.ok(background.includes("d.playback_rate,d.default_playback_rate"));
 assert.ok(!background.includes("chrome.debugger"));
 assert.ok(!manifest.permissions.includes("debugger"));
 assert.ok(!/cookie[^\n]*console\.(?:log|info|warn|error)/i.test(background));

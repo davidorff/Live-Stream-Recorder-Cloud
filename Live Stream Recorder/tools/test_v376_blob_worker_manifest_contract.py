@@ -48,9 +48,9 @@ class V376BlobWorkerManifestContractTests(unittest.TestCase):
             self.assertIn(field, event_block)
         self.assertNotIn("body_b64", event_block)
         self.assertNotIn("payload:", event_block)
-        self.assertIn('host === "c.surrit.com"', WORKER)
-        self.assertIn('pageHost === "missav123.com"', WORKER)
-        self.assertIn(r'/\.(?:ts|m4s|mp4|m4a|cmfv|cmfa|fmp4', WORKER)
+        self.assertIn('host === "c.surrit.com"', worker_template_normalized)
+        self.assertIn('pageHost === "missav123.com"', worker_template_normalized)
+        self.assertIn(r'/\.(?:ts|m4s|mp4|m4a|cmfv|cmfa|fmp4', worker_template_normalized)
 
     def test_worker_relay_and_isolated_bridge_validate_exact_scope(self):
         self.assertIn('__LSR_MISSAV_WORKER_HLS_MANIFEST_V376__', WORKER)

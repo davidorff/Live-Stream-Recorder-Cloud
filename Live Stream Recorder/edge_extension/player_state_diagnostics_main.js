@@ -12,8 +12,8 @@
   let sequence = 0;
   const STAGES = new Set([
     "initial", "loadstart", "loadedmetadata", "loadeddata", "canplay",
-    "playing", "waiting", "stalled", "suspend", "abort", "emptied",
-    "error", "pause"
+    "play", "playing", "waiting", "stalled", "suspend", "abort", "emptied",
+    "error", "pause", "seeking", "seeked", "ratechange"
   ]);
 
   function safeHost(value) {

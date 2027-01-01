@@ -1918,10 +1918,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const sourceType = String(candidate.source_type || "").slice(0,80);
     const type = sourceType.toLowerCase();
     const observerScope = String(candidate.observer_scope || "").slice(0,48);
-    if (observerScope && observerScope !== "missav-early-v375") {
+    const missavVerifiedScopes = new Set(["missav-early-v375","missav-worker-early-v376"]);
+    if (observerScope && !missavVerifiedScopes.has(observerScope)) {
       throw new Error("unsupported-observer-scope");
     }
-    if (observerScope === "missav-early-v375") {
+    if (missavVerifiedScopes.has(observerScope)) {
       const pageUrlForScope = validWebUrl(sender.url) ? sender.url :
         (sender.tab && validWebUrl(sender.tab.url) ? sender.tab.url : "");
       let pageHostForScope = "", sourceHostForScope = "";
@@ -1955,7 +1956,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (protocol === "hls" || protocol === "dash") &&
       sourceType === ("manifest-body-" + protocol);
     if (bodyVerified) {
-      if (observerScope === "missav-early-v375") {
+      if (missavVerifiedScopes.has(observerScope)) {
         const frameKey = mediaFrameKey(tabId, frameId);
         if (frameKey) recentHlsDetectionByFrame.set(frameKey, Date.now());
       }
@@ -2838,8 +2839,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V375";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.57.0";
+const HLS_BRIDGE_VERSION = "V376";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.58.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

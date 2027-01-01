@@ -40,7 +40,8 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn("row.user_agent = registeredUserAgent", BACKGROUND)
         self.assertIn('user_agent:String(navigator.userAgent||"").slice(0,512)', FRAME_BRIDGE)
         self.assertIn('typeof navigator !== "undefined" ? navigator.userAgent : ""', MEDIA_BRIDGE)
-        self.assertIn("const registeredFrameUserAgent = safeMissavUserAgentV377(scopeFrame.user_agent)", BACKGROUND)
+        self.assertIn("const registeredFrameUserAgent = scopeFrame", BACKGROUND)
+        self.assertIn("? safeMissavUserAgentV377(scopeFrame.user_agent)", BACKGROUND)
         self.assertIn("observedRequestUserAgentSource", BACKGROUND)
         self.assertIn('exactRequestUserAgentSource === "exact-webrequest"', BACKGROUND)
         self.assertIn("registeredFrameUserAgent || exactRequestUserAgent || runtimeUserAgent", BACKGROUND)
@@ -65,7 +66,7 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
 
     def test_recording_activation_refresh_uses_the_authenticated_frame_cookie_scope(self):
         start = BACKGROUND.index("function refreshMissavManifestContextForRecordingFrameV378(")
-        end = BACKGROUND.index("\\nfunction v350ScanTab", start)
+        end = BACKGROUND.index("\nfunction v350ScanTab", start)
         block = BACKGROUND[start:end]
         self.assertIn("tab_id:Number(tabId), frame_id:Number(frameId)", block)
         self.assertIn('document_id:String(documentId || "").slice(0,256)', block)

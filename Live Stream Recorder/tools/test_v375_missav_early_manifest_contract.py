@@ -14,9 +14,9 @@ MANIFEST = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(enco
 
 class V375EarlyManifestContractTests(unittest.TestCase):
     def test_versioned_app_and_manifest(self):
-        self.assertIn('APP_VERSION = "V375"', APP)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V375")
-        self.assertEqual(MANIFEST["version"], "0.57.0")
+        self.assertIn('APP_VERSION = "V376"', APP)
+        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V376")
+        self.assertEqual(MANIFEST["version"], "0.58.0")
         matches = [
             row for row in MANIFEST["content_scripts"]
             if "missav_manifest_early_main.js" in row.get("js", [])
@@ -60,7 +60,7 @@ class V375EarlyManifestContractTests(unittest.TestCase):
         self.assertNotIn("scopeEnabledV350", early_listener)
 
     def test_background_accepts_only_verified_missav_scope_and_marks_frame_hls_recent(self):
-        self.assertIn('observerScope !== "missav-early-v375"', BACKGROUND)
+        self.assertIn('"missav-early-v375","missav-worker-early-v376"', BACKGROUND)
         self.assertIn('candidate.body_verified !== true', BACKGROUND)
         self.assertIn("recentHlsDetectionByFrame.set(frameKey, Date.now())", BACKGROUND)
         self.assertIn('sourceType === ("manifest-body-" + protocol)', BACKGROUND)

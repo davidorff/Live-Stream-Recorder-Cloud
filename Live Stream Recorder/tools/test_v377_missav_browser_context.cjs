@@ -30,7 +30,8 @@ assert.match(background, /rememberMissavManifestRequestContextV377\(details, con
 assert.match(background, /getMissavManifestRequestContextV378\(tabId, frameId, requestDocumentId, url, pageUrl\)/);
 assert.match(background, /request_headers:exactBrowserContext \? exactBrowserContext\.request_headers : \{\}/);
 assert.match(background, /cookie:exactBrowserContext \? exactBrowserContext\.cookie : ""/);
-assert.match(background, /bridgeUserAgent \|\| exactRequestUserAgent \|\| registeredFrameUserAgent \|\| runtimeUserAgent/);
+assert.match(background, /exactRequestUserAgentSource === "exact-webrequest" \? exactRequestUserAgent/);
+assert.match(background, /registeredFrameUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
 assert.match(background, /user_agent_context_source:userAgentContextSource/);
 assert.match(background, /browser_request_context_source:exactBrowserContext\s*\?/);
 assert.match(background, /function refreshMissavManifestContextForRecordingFrameV378\(/);

@@ -42,6 +42,7 @@
     let parsed;
     try { parsed = new URL(url); } catch (_) { return ""; }
     const mime = normalizedMime(rawMime);
+    const mpegUrlMime = /mpegurl|vnd\\.apple\\.mpegurl/i.test(mime);
     if (/^(?:image|video|font)\//i.test(mime)) return "";
     if (/^audio\//i.test(mime) && !mpegUrlMime) return "";
     if (/^(?:application\/(?:json|javascript|wasm|pdf)|text\/(?:css|html|javascript))$/i.test(mime)) return "";

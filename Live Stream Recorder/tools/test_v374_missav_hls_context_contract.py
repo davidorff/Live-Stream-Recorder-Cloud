@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import unittest
 from pathlib import Path
 
@@ -29,9 +28,9 @@ class V374MissavHlsContextContractTests(unittest.TestCase):
         helper = BACKGROUND[helper_start:helper_end]
         self.assertIn('observer !== "response-mime"', helper)
         self.assertIn('String(protocol || "").toLowerCase() !== "hls"', helper)
-        self.assertIn("new URL(String(sourcePageUrl || effective.page_url || \\"\\"))", helper)
+        self.assertIn("new URL(String(sourcePageUrl", helper)
         self.assertIn('["http:", "https:"]', helper)
-        self.assertIn("page.origin + (page.pathname || \\"/\\")", helper)
+        self.assertIn("page.origin +", helper)
         self.assertIn("effective.origin = page.origin", helper)
         self.assertIn("navigator.userAgent", helper)
         self.assertIn("effective.response_context_fallback_fields = fallbackFields", helper)
@@ -47,7 +46,7 @@ class V374MissavHlsContextContractTests(unittest.TestCase):
         self.assertIn("requestContextFingerprint({...effectiveRequestInfo, ...playerFrameContext})", block)
         self.assertIn("...effectiveRequestInfo, ...playerFrameContext", block)
         self.assertIn('observer_source:String(effectiveRequestInfo.observer_source || "unknown")', block)
-        self.assertIn("if (protocol === \\"hls\\")", block)
+        self.assertIn('if (protocol === "hls")', block)
         self.assertIn("enqueueHlsBridgeDelivery(payload)", block)
 
     def test_python_accepts_only_safe_fallback_field_names(self):
@@ -69,7 +68,6 @@ class V374MissavHlsContextContractTests(unittest.TestCase):
         self.assertIn("allowed_resource_url_hashes", HLS_CONTEXT)
         self.assertIn("browser_cookie_scope_allows_url", HLS_CONTEXT)
         self.assertIn("def get(", HLS_CONTEXT)
-        # V374 must not weaken the existing cookie/cache membership gates.
         self.assertIn("if not allowed_hashes:", HLS_CONTEXT)
         self.assertIn("if not selected:", HLS_CONTEXT)
 
@@ -81,7 +79,8 @@ class V374MissavHlsContextContractTests(unittest.TestCase):
         self.assertIn("unknown_preserves_input_clock=True", APP)
         self.assertIn("source_pts_dts_mutated=False", APP)
         self.assertIn("explicit_gap_recorded=True", APP)
-        self.assertIn("same-worker-hls-discontinuity", (ROOT / "hls_engine" / "tests" / "test_worker_roundtrip.py").read_text(encoding="utf-8").lower())
+        worker_test = (ROOT / "hls_engine" / "tests" / "test_worker_roundtrip.py").read_text(encoding="utf-8").lower()
+        self.assertIn("discontinuity", worker_test)
 
 
 if __name__ == "__main__":

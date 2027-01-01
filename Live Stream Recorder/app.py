@@ -12240,7 +12240,7 @@ def _latest_hls_request_context_variant(stream: dict, current_url: str, since: f
 
 def _wait_for_hls_request_context_refresh(rec: dict, current_url: str, wait_seconds: float = 1.25) -> dict | None:
     """Wait briefly for newer same-player HLS context from either recorder or detected-row state."""
-    deadline = time.monotonic() + max(0.0, min(2.5, float(wait_seconds)))
+    deadline = time.monotonic() + max(0.0, min(5.0, float(wait_seconds)))
     baseline = float(rec.get("source_context_snapshot_at", 0) or 0)
     wanted_identity = stream_identity(current_url)
     while True:
@@ -39520,6 +39520,51 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                         "HLS_DISK_INITIAL_HTTP_400_CONTEXT_RETRY_SKIPPED_V368",
                         capture_url,
                         "reason=no-newer-same-stream-browser-request-context; "
+                        "retry_not_attempted=True; output_bytes=0",
+                    )
+            elif not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 403:
+                emit(
+                    "HLS_DISK_INITIAL_HTTP_403_CONTEXT_REFRESH_WAIT_V378",
+                    capture_url,
+                    "status=403; retry_budget=1; output_bytes=0; "
+                    "wait_seconds=5.0; retry_only_with_newer_same_player_same_stream_browser_context=True",
+                )
+                refreshed_context = _wait_for_hls_request_context_refresh(
+                    rec, capture_url, wait_seconds=5.0
+                )
+                if refreshed_context:
+                    refreshed_url = _apply_hls_request_context_variant(rec, refreshed_context)
+                    if refreshed_url:
+                        capture_url = refreshed_url
+                        session_context = dict(rec.get("stream") or session_context)
+                        _retry_header_names = sorted(
+                            str(name).lower() for name in sanitize_request_headers(
+                                session_context.get("request_headers", {})
+                            )
+                        )
+                        emit(
+                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_V378",
+                            capture_url,
+                            f"attempt=1; same_logical_stream=True; "
+                            f"referer_present={bool(session_context.get('referer'))}; "
+                            f"origin_present={bool(session_context.get('origin'))}; "
+                            f"user_agent_present={bool(session_context.get('user_agent'))}; "
+                            f"request_header_names={','.join(_retry_header_names) or 'none'}; "
+                            f"cookie_present={bool(session_context.get('cookie'))}; "
+                            "header_values_logged=False; cookie_value_logged=False",
+                        )
+                        preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)
+                    else:
+                        emit(
+                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V378",
+                            capture_url,
+                            "reason=refreshed_context_url_invalid; retry_not_attempted=True; output_bytes=0",
+                        )
+                else:
+                    emit(
+                        "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V378",
+                        capture_url,
+                        "reason=no-newer-same-player-same-stream-browser-context; "
                         "retry_not_attempted=True; output_bytes=0",
                     )
             emit(

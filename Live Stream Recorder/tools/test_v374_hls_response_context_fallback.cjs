@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, "..");
 const backgroundPath = path.join(root, "edge_extension", "background.js");
 const background = fs.readFileSync(backgroundPath, "utf8");
 const helperStart = background.indexOf("function applyResponseOnlyHlsContextFallback(");
-const helperEnd = background.indexOf("\nfunction sendDetected(", helperStart);
+  const helperEnd = background.indexOf(String.fromCharCode(10) + "function sendDetected(", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "V374 fallback helper must exist before sendDetected");
 
 const sandbox = {

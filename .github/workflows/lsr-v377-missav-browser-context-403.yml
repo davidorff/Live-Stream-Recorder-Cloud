@@ -165,15 +165,15 @@ jobs:
 
           tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
           if [ "$tag_commit" != "$TARGET_SHA" ]; then
-            git tag --force "$tag" "$TARGET_SHA"
             if [ -n "$tag_commit" ]; then
-              git push --force origin "refs/tags/$tag"
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$TARGET_SHA" -F force=true >/dev/null
             else
-              git push origin "refs/tags/$tag"
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$TARGET_SHA" >/dev/null
             fi
           fi
-          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$TARGET_SHA"
+          verified_tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
+          test "$verified_tag_sha" = "$TARGET_SHA"
+          echo "V377_TAG_CREATED_AND_VERIFIED=PASS"
 
           releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
           release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"

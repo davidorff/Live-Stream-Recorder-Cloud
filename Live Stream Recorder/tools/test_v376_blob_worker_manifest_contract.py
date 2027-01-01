@@ -14,12 +14,12 @@ MANIFEST = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(enco
 
 class V376BlobWorkerManifestContractTests(unittest.TestCase):
     def test_v376_versions_are_consistent(self):
-        self.assertIn('APP_VERSION = "V377"', APP)
-        self.assertIn('const HLS_BRIDGE_VERSION = "V377"', BACKGROUND)
-        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.59.0"', BACKGROUND)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V377")
-        self.assertEqual(MANIFEST["version"], "0.59.0")
-        self.assertEqual(MANIFEST["action"]["default_title"], "LiveStream Recorder Bridge V377")
+        self.assertIn('APP_VERSION = "V378"', APP)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V378"', BACKGROUND)
+        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.60.0"', BACKGROUND)
+        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V378")
+        self.assertEqual(MANIFEST["version"], "0.60.0")
+        self.assertEqual(MANIFEST["action"]["default_title"], "LiveStream Recorder Bridge V378")
 
     def test_worker_observer_is_inside_existing_blob_worker_bootstrap(self):
         self.assertIn("function buildBootstrapSource(sourceUrl, workerId)", WORKER)

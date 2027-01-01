@@ -163,7 +163,8 @@
       chrome.runtime.sendMessage({
         type:"LSR_MEDIA_SOURCE_CANDIDATE",
         candidate,
-        user_agent:String(event.data.user_agent || (typeof navigator !== "undefined" ? navigator.userAgent : "")).slice(0,512),\n        user_agent_context_source:event.data.user_agent ? "main-world" : "isolated-frame"
+        user_agent:String(event.data.user_agent || (typeof navigator !== "undefined" ? navigator.userAgent : "")).slice(0,512),
+        user_agent_context_source:event.data.user_agent ? "main-world" : "isolated-frame"
       }, () => { void chrome.runtime.lastError; });
     } catch (_) {}
   });

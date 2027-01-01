@@ -1,0 +1,214 @@
+name: LSR V376 missav Blob Worker HLS manifest detection
+
+on:
+  push:
+    branches:
+      - work/lsr-v376-blob-worker-missav-manifest-20270101
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lsr-v376-missav-worker-hls
+  cancel-in-progress: true
+
+jobs:
+  validate-and-draft-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout V376
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -n 2
+          ffprobe -version | head -n 2
+
+      - name: Set up Deno for real Worker integration
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run V376 Blob Worker manifest, V375 page observer, V374 context, engine, and protected regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "Live Stream Recorder"
+          export PYTHONPATH="$PWD"
+          python -m py_compile app.py
+          python -m json.tool edge_extension/manifest.json >/dev/null
+          node --check edge_extension/background.js
+          node --check edge_extension/player_network_trace_bridge.js
+          node --check edge_extension/missav_manifest_early_main.js
+          node --check edge_extension/blob_worker_webcrypto_metadata_main.js
+          node tools/test_v374_hls_response_context_fallback.cjs
+          node tools/test_v375_early_hls_manifest_observer.cjs
+          node tools/test_v376_blob_worker_hls_manifest.cjs
+          python tools/test_v374_missav_hls_context_contract.py
+          python tools/test_v375_missav_early_manifest_contract.py
+          python tools/test_v376_blob_worker_manifest_contract.py
+          python -m unittest hls_engine.tests.test_v247_fragment_duration_recovery -v
+          python -m unittest hls_engine.tests.test_v373_live_manifest_retry -v
+          python -m unittest hls_engine.tests.test_v372_manifest_gap_recovery -v
+          python hls_engine/tests/test_worker_roundtrip.py --ffmpeg ffmpeg --ffprobe ffprobe --deno "$(command -v deno)" --bundle hls_engine/dist/remux_worker.bundle.js
+          python -m unittest hls_engine.tests.test_v294_live_hls_integrity -v
+
+      - name: Build cumulative V376 source overlay and integrity manifest
+        shell: bash
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, os, zipfile
+
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive = temp / "LiveStream-Recorder-V376-Missav-Blob-Worker-HLS-Manifest-Source-Overlay.zip"
+          allow = [
+              "app.py",
+              "edge_extension/background.js",
+              "edge_extension/player_network_trace_bridge.js",
+              "edge_extension/missav_manifest_early_main.js",
+              "edge_extension/blob_worker_webcrypto_metadata_main.js",
+              "edge_extension/manifest.json",
+              "hls_engine/disk_chain.py",
+              "hls_engine/engine.py",
+              "hls_engine/tests/test_v247_fragment_duration_recovery.py",
+              "hls_engine/tests/test_v373_live_manifest_retry.py",
+              "hls_engine/tests/test_v372_manifest_gap_recovery.py",
+              "hls_engine/tests/test_worker_roundtrip.py",
+              "tools/test_v374_hls_response_context_fallback.cjs",
+              "tools/test_v374_missav_hls_context_contract.py",
+              "tools/test_v375_early_hls_manifest_observer.cjs",
+              "tools/test_v375_missav_early_manifest_contract.py",
+              "tools/test_v376_blob_worker_hls_manifest.cjs",
+              "tools/test_v376_blob_worker_manifest_contract.py",
+              "V373_CHANGELOG_KO.txt",
+              "V374_CHANGELOG_KO.txt",
+              "V375_CHANGELOG_KO.txt",
+              "V376_CHANGELOG_KO.txt",
+          ]
+          report = (
+              "Live Stream Recorder V376 Cloud Test Report\n"
+              "=============================================\n\n"
+              f"GitHub Actions run: {os.environ.get('GITHUB_RUN_NUMBER', 'unknown')}\n"
+              f"Commit: {os.environ.get('GITHUB_SHA', 'unknown')}\n"
+              "Python syntax + Edge bridge JavaScript syntax + Blob Worker bootstrap syntax: PASS\n"
+              "V374 response-only HLS fallback tests: PASS\nV375 missav early #EXTM3U Fetch/XHR observer tests: PASS\n"
+              "V374 + V375 Python source contracts, including early source scope and legacy bounded HTTP 400 context-retry preservation: PASS\n"
+              "V247 fMP4 duration recovery tests: PASS\n"
+              "V373 zero-duration and LIVE Manifest retry tests: PASS\n"
+              "V372 Manifest gap recovery tests: PASS\n"
+              "Deno/mux.js Worker integration: PASS (reject protocol, 48 kHz AAC, 44.1 kHz AAC, "
+              "video-only/AAC-gap preservation, SPS-change Epoch merge, resolution-change Epoch merge, "
+              "same-worker HLS discontinuity)\n"
+              "V294 LIVE HLS integrity tests: PASS\n\n"
+              "Windows Edge missav123.com live recording and final MP4 playback: NOT TESTED.\n"
+          )
+          (root / "V376_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
+          expected = {"Live Stream Recorder/" + rel for rel in allow + ["V375_TEST_REPORT_KO.txt"]}
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for rel in allow + ["V375_TEST_REPORT_KO.txt"]:
+                  source = root / rel
+                  if not source.is_file():
+                      raise SystemExit(f"missing source overlay file: {rel}")
+                  z.write(source, ("Live Stream Recorder/" + rel).replace("\\", "/"))
+          with zipfile.ZipFile(archive) as z:
+              if z.testzip():
+                  raise SystemExit("ZIP CRC check failed")
+              if set(z.namelist()) != expected:
+                  raise SystemExit("ZIP file allowlist mismatch")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+          print("V376_OVERLAY_SHA256=" + digest)
+          print("V376_OVERLAY_BYTES=" + str(archive.stat().st_size))
+          print("V376_OVERLAY_FILES=" + str(len(expected)))
+
+      - name: Create and verify V376 Draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/LiveStream-Recorder-V375-Missav-Early-HLS-Manifest-Source-Overlay.zip"
+          test -s "$archive"
+          test -s "$archive.sha256"
+          tag="lsr-v376-missav-blob-worker-hls-manifest-20270101"
+          title="Live Stream Recorder V376 missav Blob Worker HLS manifest detection"
+          notes="$RUNNER_TEMP/v376-release-notes.md"
+          cat > "$notes" <<'EOF'
+          V376 cumulative source overlay based on V372, including V373 engine recovery, V374 response-context fallback and V375 page-level early observer.
+
+          - Installs a document_start MAIN-world observer on missav123.com before player-frame registration.
+          - Emits an HLS candidate only after the actual response prefix independently matches #EXTM3U (up to 4 KiB).
+          - Restricts the early path to c.surrit.com; video/mp2t segments and d.surrit.com advertisement MP4 are excluded.
+          - Retains V374 non-secret response-only Referer, Origin and Edge User-Agent fallback.
+          - Adds bounded #EXTM3U response-prefix inspection inside the existing Blob Worker Fetch/XHR bootstrap; only the verified URL and MIME are forwarded.
+          - No playlist body, TS/MSE payload, Cookie, Authorization or request header is forwarded by the new Worker observer.
+          - Existing HLS Worker, RAM ledger, MP4 Writer, V372 manifest-gap recovery and V373 fMP4/LIVE Manifest recovery remain included.
+          - Original timestamps, video-only gaps and no-reencode policy remain preserved.
+
+          The source overlay ZIP and SHA-256 manifest are verified by GitHub-hosted CI. Windows Edge missav123.com real-broadcast recording and final MP4 playback remain NOT TESTED pending device validation.
+          EOF
+
+          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+          if [ "$tag_commit" != "$GITHUB_SHA" ]; then
+            git tag --force "$tag" "$GITHUB_SHA"
+            if [ -n "$tag_commit" ]; then
+              git push --force origin "refs/tags/$tag"
+            else
+              git push origin "refs/tags/$tag"
+            fi
+          fi
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
+          if [ -n "$release_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true -f body="$(cat "$notes")" >/dev/null
+          else
+            release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -F draft=true -f name="$title" -f body="$(cat "$notes")")"
+            release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
+          fi
+          test -n "$release_id"
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          while IFS= read -r asset_id; do
+            [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+          done < <(printf '%s' "$release_json" | jq -r '.assets[]?.id')
+
+          curl --fail --silent --show-error --retry 3 -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive")" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/zip" --data-binary "@$archive" >/dev/null
+          curl --fail --silent --show-error --retry 3 -X POST "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$(basename "$archive").sha256" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: text/plain" --data-binary "@$archive.sha256" >/dev/null
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
+          expected_sha="$(cut -d' ' -f1 "$archive.sha256")"
+          uploaded_sha="$(printf '%s' "$release_json" | jq -r --arg name "$(basename "$archive")" '.assets[] | select(.name == $name) | .digest')"
+          test "$(printf '%s' "$release_json" | jq -r '.draft')" = "true"
+          test "$(printf '%s' "$release_json" | jq -r '.tag_name')" = "$tag"
+          test "$(printf '%s' "$release_json" | jq -r '.target_commitish')" = "$GITHUB_SHA"
+          test "$(printf '%s' "$release_json" | jq -r '.assets | length')" -eq 2
+          test "$uploaded_sha" = "sha256:$expected_sha"
+          echo "V376_DRAFT_RELEASE_CREATED_AND_DIGEST_VERIFIED=PASS"
+          echo "V376_DRAFT_RELEASE_ID=$release_id"
+          echo "V376_ASSET_SHA256=$uploaded_sha"

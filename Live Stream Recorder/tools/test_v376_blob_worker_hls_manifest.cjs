@@ -191,6 +191,8 @@ async function run() {
   const pageMessages=page.posted.filter(item=>item && item.marker==="__LSR_MISSAV_WORKER_HLS_MANIFEST_V376__");
   assert.equal(pageMessages.length,1,"worker metadata is relayed to the page bridge");
   assert.equal(pageMessages[0].candidate.observer_scope,"missav-worker-early-v376");
+  assert.equal(pageMessages[0].user_agent,"Edge V376 test UA",
+    "verified Worker relay carries the page User-Agent metadata");
 
   const audioXManifest=makeResponse(
     "https://c.surrit.com/opaque/audio-x-mime",

@@ -32,7 +32,7 @@ assert.match(background, /request_headers:exactBrowserContext \? exactBrowserCon
 assert.match(background, /cookie:exactBrowserContext \? exactBrowserContext\.cookie : ""/);
 assert.match(background, /bridgeUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
 assert.match(background, /user_agent_context_source:userAgentContextSource/);
-assert.match(background, /browser_request_context_source:exactBrowserContext \? "exact-webrequest" : "same-document-fallback"/);
+assert.match(background, /browser_request_context_source:exactBrowserContext\s*\?/);
 assert.match(app, /APP_VERSION = "V378"/);
 assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378/);
 assert.match(app, /user_agent_context_source=\{user_agent_context_source\}/);

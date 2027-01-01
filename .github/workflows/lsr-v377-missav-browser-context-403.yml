@@ -7,7 +7,7 @@ on:
       - work/lsr-v377-missav-browser-context-403-20270101
   pull_request:
     branches:
-      - main
+      - work/lsr-v376-blob-worker-missav-manifest-20270101
   workflow_dispatch:
 
 permissions:

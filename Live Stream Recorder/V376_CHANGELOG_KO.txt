@@ -15,6 +15,7 @@ Live Stream Recorder V376 — missav Blob Worker 내부 HLS 재생목록 검증
 - 실제 응답 앞부분이 #EXTM3U로 확인된 경우에만 Worker → MAIN world → ISOLATED bridge → background의 기존 HLS 후보 전달 경로로 보냅니다.
 - 전달하는 것은 URL과 MIME 및 검증 결과뿐입니다. 재생목록 본문, TS/MSE payload, 쿠키, Authorization, request headers는 전달·기록하지 않습니다.
 - video/mp2t, video/mp4, d.surrit.com 광고 리소스, 일반 텍스트는 playlist로 오인하지 않도록 거부합니다.
+- `audio/x-mpegurl` 및 `audio/mpegurl`처럼 HLS를 명시하는 audio MIME은 playlist 후보로 인정하고, 일반 audio 및 video/mp2t는 계속 제외합니다.
 - 기존 V375 페이지 감시기 및 V374 응답 전용 request-context 보완은 유지합니다.
 
 보존 정책

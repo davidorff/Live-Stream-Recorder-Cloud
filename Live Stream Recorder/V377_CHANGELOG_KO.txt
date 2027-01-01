@@ -1,0 +1,25 @@
+Live Stream Recorder V377 — missav Browser Request Context Recovery
+작성일: 2027-01-01
+
+핵심 문제
+- V376은 missav Blob Worker 내부의 실제 #EXTM3U 응답을 검증하고 HLS 후보를 정상 전달했지만, 사용자가 제공한 실기기 로그에서 LSR의 독립 Manifest 요청은 HTTP 403으로 거부되었다.
+- 당시 브라우저 컨텍스트는 Referer/Origin만 포함하고 Edge User-Agent와 안전한 요청 헤더가 비어 있었다. HLS 엔진은 자체 기본 User-Agent로 직접 요청했다.
+- 로그만으로 서버 측 403 정책을 단정할 수는 없지만, 동일 문서에서 관찰된 브라우저 요청 컨텍스트가 후보 전달 과정에서 누락되는 문제를 우선 개선한다.
+
+V377 변경
+1. MAIN-world Worker 메시지에 User-Agent가 없으면 격리된 Edge content-script world의 navigator.userAgent를 전달한다.
+2. Edge webRequest가 실제 관찰한 missav123.com → c.surrit.com GET/HEAD XHR 요청 메타데이터를 최대 90초, 192개로 제한해 service-worker 메모리에만 보관한다.
+3. 조회 키는 정확한 tab_id + frame_id + document_id + 전체 URL 조합이다. 다른 페이지/호스트/프레임/문서 또는 다른 URL의 헤더는 재사용하지 않는다.
+4. 검증된 Manifest 후보와 정확히 일치하는 관찰 요청이 있을 때만 Referer, Origin, User-Agent, safeMediaRequestHeaders()가 허용한 요청 헤더 및 동일 c.surrit.com 호스트의 Cookie를 전달한다.
+5. 정확한 브라우저 요청 컨텍스트가 없으면 페이지 Referer/Origin과 실제 Edge User-Agent fallback만 사용한다.
+6. HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V377은 컨텍스트 출처, 존재 여부 및 헤더 이름만 기록한다. 헤더 값, URL query, Cookie, Authorization 및 미디어 payload는 기록하지 않는다.
+
+보존 사항
+- CDP chrome.debugger 사용 금지.
+- MSE/SourceBuffer payload 및 개별 TS 조각을 녹화원으로 사용하지 않는다.
+- HLS 엔진, RAM ledger, MP4 Writer, PTS/DTS, gap 복구, no-reencode 동작은 변경하지 않았다.
+- Cookie는 기존 recording-active 정책과 정확한 호스트 제한을 그대로 따른다. 새 인증정보를 생성하거나 다른 문서에서 복사하지 않는다.
+
+검증 한계
+- Cloud에서 코드/계약 테스트와 소스 ZIP 무결성을 검사한다.
+- 실제 Edge User-Agent 및 관찰 헤더만으로 HTTP 403이 해소되는지, Windows Edge 독립 녹화와 최종 MP4 재생이 성공하는지는 별도 실기기 검증이 필요하다. V377은 403 해소를 보장한다고 주장하지 않는다.

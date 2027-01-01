@@ -35,7 +35,7 @@ class V376BlobWorkerManifestContractTests(unittest.TestCase):
         self.assertIn("MAX_HLS_MANIFEST_DECLARED_V376 = 2097152", WORKER)
         self.assertIn("response.clone()", WORKER)
         self.assertIn("reader.cancel()", WORKER)
-        worker_template_normalized = WORKER.replace("\\\\", "\\")
+        worker_template_normalized = WORKER.replace("\\\\", "\\").replace('\\\"', '"')
         self.assertIn(r"/^#EXTM3U(?:\s|$)/i", worker_template_normalized)
         self.assertIn(r"/mpegurl|vnd\.apple\.mpegurl/i", worker_template_normalized)
         self.assertIn(r"if (/^audio\//i.test(mime) && !mpegUrl)", worker_template_normalized)

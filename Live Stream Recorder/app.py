@@ -92,7 +92,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V372"
+APP_VERSION = "V374"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -18811,6 +18811,15 @@ class Handler(BaseHTTPRequestHandler):
                 origin = ""
             if not isinstance(user_agent, str):
                 user_agent = ""
+            else:
+                user_agent = user_agent[:1024] if not any(ch in user_agent for ch in "\\r\\n") else ""
+            _response_fallback_fields = obj.get("response_context_fallback_fields", [])
+            if not isinstance(_response_fallback_fields, list):
+                _response_fallback_fields = []
+            _response_fallback_fields = sorted({
+                str(field) for field in _response_fallback_fields
+                if str(field) in {"referer", "origin", "user_agent"}
+            })
             if protocol == "hls":
                 _profile_header_names = sorted(
                     str(name).lower() for name in request_headers
@@ -18824,6 +18833,8 @@ class Handler(BaseHTTPRequestHandler):
                     f"document_id_present={bool(frame_document_id)}; "
                     f"referer_present={bool(referer)}; origin_present={bool(origin)}; "
                     f"user_agent_present={bool(user_agent)}; "
+                    f"response_fallback_fields={','.join(_response_fallback_fields) or 'none'}; "
+                    f"response_fallback_scope={'same-document-nonsecret' if _response_fallback_fields else 'none'}; "
                     f"request_header_names={','.join(_profile_header_names) or 'none'}; "
                     f"cookie_present={bool(cookie)}; "
                     f"cookie_host_matches_url={bool(cookie and _profile_cookie_host == _profile_host)}; "

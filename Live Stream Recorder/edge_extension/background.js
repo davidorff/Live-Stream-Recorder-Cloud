@@ -2818,8 +2818,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V368";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.55.0";
+const HLS_BRIDGE_VERSION = "V374";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.56.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

@@ -42,6 +42,8 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn('typeof navigator !== "undefined" ? navigator.userAgent : ""', MEDIA_BRIDGE)
         self.assertIn("const registeredFrameUserAgent = safeMissavUserAgentV377(scopeFrame.user_agent)", BACKGROUND)
         self.assertIn("observedRequestUserAgentSource", BACKGROUND)
+        self.assertIn('exactRequestUserAgentSource === "exact-webrequest"', BACKGROUND)
+        self.assertIn("registeredFrameUserAgent || exactRequestUserAgent || runtimeUserAgent", BACKGROUND)
 
     def test_worker_document_id_fallback_stays_bound_to_current_page_frame(self):
         start = BACKGROUND.index("function getMissavManifestRequestContextV378(")

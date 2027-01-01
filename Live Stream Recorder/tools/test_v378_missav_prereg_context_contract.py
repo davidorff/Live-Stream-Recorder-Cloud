@@ -76,6 +76,18 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn("if(row.recording_active){", BACKGROUND)
         self.assertNotIn("cookie_value=", APP)
 
+    def test_initial_http_403_retries_only_once_with_newer_same_player_context(self):
+        start = APP.index('elif not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 403:')
+        end = APP.index('emit(\n                "HLS_DISK_INITIAL_PREFLIGHT_RESULT"', start)
+        block = APP[start:end]
+        self.assertIn("retry_budget=1", block)
+        self.assertIn("wait_seconds=5.0", block)
+        self.assertIn("_wait_for_hls_request_context_refresh(", block)
+        self.assertIn("_apply_hls_request_context_variant(rec, refreshed_context)", block)
+        self.assertIn("preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)", block)
+        self.assertIn("no-newer-same-player-same-stream-browser-context", block)
+        self.assertIn("retry_not_attempted=True", block)
+
     def test_python_reports_context_provenance_without_sensitive_values(self):
         self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378", APP)
         self.assertIn("pre_registration_context={pre_registration_context}", APP)

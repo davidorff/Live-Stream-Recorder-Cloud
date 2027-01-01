@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V376",
-  "version": "0.58.0",
-  "description": "V376 verifies HLS manifest response prefixes inside missav Blob Workers without forwarding media payloads or credentials.",
+  "name": "LiveStream Recorder Bridge V377",
+  "version": "0.59.0",
+  "description": "V377 restores exact Edge browser request context for verified missav HLS manifests without forwarding media payloads or logging credentials.",
   "permissions": [
     "webRequest",
     "storage",
@@ -107,7 +107,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "LiveStream Recorder Bridge V376",
+    "default_title": "LiveStream Recorder Bridge V377",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

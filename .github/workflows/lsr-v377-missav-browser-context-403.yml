@@ -163,27 +163,19 @@ jobs:
           The source overlay ZIP and SHA-256 manifest are verified by GitHub-hosted CI. HTTP 403 may persist if the server applies controls beyond browser request metadata; Windows Edge recording and final MP4 playback remain NOT TESTED pending device validation.
           EOF
 
-          tag_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
-          if [ "$tag_commit" != "$TARGET_SHA" ]; then
-            if [ -n "$tag_commit" ]; then
-              gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$TARGET_SHA" -F force=true >/dev/null
-            else
-              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$TARGET_SHA" >/dev/null
-            fi
-          fi
-          verified_tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
-          test "$verified_tag_sha" = "$TARGET_SHA"
-          echo "V377_TAG_CREATED_AND_VERIFIED=PASS"
-
           releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
           release_id="$(printf '%s' "$releases" | jq -r --arg title "$title" '[.[] | select(.name == $title and .draft == true)] | sort_by(.created_at) | last | .id // empty')"
           if [ -n "$release_id" ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f tag_name="$tag" -f name="$title" -f target_commitish="$TARGET_SHA" -F draft=true -f body="$(cat "$notes")" >/dev/null
           else
+            # GitHub creates the lightweight tag at TARGET_SHA as part of release creation.
             release_json="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$tag" -f target_commitish="$TARGET_SHA" -F draft=true -f name="$title" -f body="$(cat "$notes")")"
             release_id="$(printf '%s' "$release_json" | jq -r '.id // empty')"
           fi
           test -n "$release_id"
+          verified_tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')"
+          test "$verified_tag_sha" = "$TARGET_SHA"
+          echo "V377_TAG_CREATED_AND_VERIFIED=PASS"
           release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
           while IFS= read -r asset_id; do
             [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null

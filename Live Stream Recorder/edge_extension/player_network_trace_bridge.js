@@ -1,6 +1,51 @@
 (() => {
  "use strict";
  const MAX_SCAN_MS=120000,MAX_MEDIA_ELEMENTS=64;
+ const EARLY_HLS_MARKER_V375 = "__LSR_MISSAV_EARLY_HLS_MANIFEST_V375__";
+ const earlyManifestSeenV375 = new Map();
+ function validEarlyManifestV375(raw) {
+  if (!raw || typeof raw !== "object" ||
+      raw.observer_scope !== "missav-early-v375" ||
+      raw.protocol !== "hls" || raw.body_verified !== true ||
+      raw.source_type !== "manifest-body-hls") return null;
+  const url = String(raw.url || "");
+  if (url.length > 4096 || !/^https?:\/\//i.test(url)) return null;
+  try {
+   const parsed = new URL(url);
+   if (!["http:","https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+   const host = parsed.hostname.toLowerCase();
+   if (!(host === "c.surrit.com" || host.endsWith(".c.surrit.com"))) return null;
+   parsed.hash = "";
+   return {
+    url:parsed.href, protocol:"hls",
+    mime:String(raw.mime || "").slice(0,128),
+    source_type:"manifest-body-hls",
+    body_verified:true,
+    observer_scope:"missav-early-v375"
+   };
+  } catch (_) { return null; }
+ }
+ window.addEventListener("message", event => {
+  if (event.source !== window || !event.data ||
+      event.data.marker !== EARLY_HLS_MARKER_V375 ||
+      event.data.type !== "verified-hls-manifest") return;
+  try {
+   const pageHost = String(location.hostname || "").toLowerCase().replace(/\.$/,"");
+   if (!(pageHost === "missav123.com" || pageHost.endsWith(".missav123.com"))) return;
+   const candidate = validEarlyManifestV375(event.data.candidate);
+   if (!candidate) return;
+   const now = Date.now();
+   const previous = Number(earlyManifestSeenV375.get(candidate.url) || 0);
+   if (now - previous < 15000) return;
+   earlyManifestSeenV375.set(candidate.url, now);
+   while (earlyManifestSeenV375.size > 64) earlyManifestSeenV375.delete(earlyManifestSeenV375.keys().next().value);
+   chrome.runtime.sendMessage({
+    type:"LSR_MEDIA_SOURCE_CANDIDATE",
+    candidate,
+    user_agent:String(event.data.user_agent || "").slice(0,512)
+   }, () => { void chrome.runtime.lastError; });
+  } catch (_) {}
+ });
  let observer=null,timer=null,deadline=0,registered=false;
  function stop(){try{if(observer)observer.disconnect();}catch(_){}try{if(timer!==null)clearTimeout(timer);}catch(_){}observer=null;timer=null;}
  function hasSource(n){try{return !!(n.srcObject||n.currentSrc||n.src||Number(n.readyState||0)>0||Number(n.networkState||0)>0||(n.querySelector&&n.querySelector("source[src]")));}catch(_){return false;}}

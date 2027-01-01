@@ -13,12 +13,12 @@ MANIFEST = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(enco
 
 class V377MissavBrowserContextTests(unittest.TestCase):
     def test_version_identity(self):
-        self.assertIn('APP_VERSION = "V377"', APP)
-        self.assertIn('const HLS_BRIDGE_VERSION = "V377"', BACKGROUND)
-        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.59.0"', BACKGROUND)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V377")
-        self.assertEqual(MANIFEST["version"], "0.59.0")
-        self.assertEqual(MANIFEST["action"]["default_title"], "LiveStream Recorder Bridge V377")
+        self.assertIn('APP_VERSION = "V378"', APP)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V378"', BACKGROUND)
+        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.60.0"', BACKGROUND)
+        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V378")
+        self.assertEqual(MANIFEST["version"], "0.60.0")
+        self.assertEqual(MANIFEST["action"]["default_title"], "LiveStream Recorder Bridge V378")
 
     def test_isolated_world_user_agent_fallback(self):
         expression = 'user_agent:String(event.data.user_agent || (typeof navigator !== "undefined" ? navigator.userAgent : "")).slice(0,512)'
@@ -64,7 +64,7 @@ class V377MissavBrowserContextTests(unittest.TestCase):
         self.assertIn('browser_request_context_source:exactBrowserContext ? "exact-webrequest" : "same-document-fallback"', context_block)
 
     def test_diagnostics_record_source_not_secret_values(self):
-        self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V377", APP)
+        self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378", APP)
         self.assertIn("user_agent_context_source={user_agent_context_source}", APP)
         self.assertIn("browser_request_context_source={browser_request_context_source}", APP)
         self.assertIn("header_values_logged=False", APP)

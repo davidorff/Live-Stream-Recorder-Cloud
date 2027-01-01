@@ -28,14 +28,14 @@ assert.match(mediaBridge, /user_agent:String\(event\.data\.user_agent \|\| \(typ
 assert.match(background, /const registeredFrameUserAgent = scopeFrame\s*\n\s*\? safeMissavUserAgentV377\(scopeFrame\.user_agent\)/);
 assert.match(background, /exactRequestUserAgentSource === "exact-webrequest" \? exactRequestUserAgent/);
 assert.match(background, /registeredFrameUserAgent \|\| exactRequestUserAgent \|\| runtimeUserAgent/);
-assert.match(background, /registeredUserAgent \? "registered-frame"/);
+assert.match(background, /registeredFrameUserAgent \? "registered-frame"/);
 
 assert.match(background, /function getMissavManifestRequestContextV378\(/);
 assert.match(background, /function missavManifestPageIdentityV378\(/);
 assert.match(background, /page_url_identity:missavManifestPageIdentityV378\(pageUrl\)/);
-assert.match(background, /function refreshMissavManifestContextForRecordingFrameV378\(/);
+assert.match(background, /function refreshMissavManifestContextForRecordingFrameV379\(/);
 assert.match(background, /tab_id:Number\(tabId\), frame_id:Number\(frameId\)/);
-assert.match(background, /document_id:String\(documentId \|\| ""\)\.slice\(0,256\)/);
+assert.match(background, /document_id:doc/);
 assert.ok(background.includes("Number(row.refresh_attempts || 0) >= 3"));
 assert.match(background, /withCandidateCookieContext\(row\.url, context/);
 assert.match(background, /getMissavManifestRequestContextV377\(tabId, frameId, documentId, url\)/);
@@ -45,15 +45,15 @@ assert.match(background, /row\.url !== requestUrl\.href/);
 assert.match(background, /seenAt < registeredAt - 8000/);
 assert.match(background, /cookie:""/);
 assert.match(background, /browser_request_context_source:"exact-webrequest-pre-registration"/);
-assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378/);
+assert.match(app, /HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V379/);
 assert.match(app, /pre_registration_context=\{pre_registration_context\}/);
-assert.match(app, /_hls_http_status_from_exception_v368\(preflight_detail\) == 403/);
-assert.match(app, /HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_V378/);
+assert.match(app, /preflight_http_status_v379 == 403/);
+assert.match(app, /HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_V379/);
 assert.match(app, /retry_budget=1/);
 assert.match(app, /no-newer-same-player-same-stream-browser-context/);
-assert.equal(manifest.name, "LiveStream Recorder Bridge V378");
-assert.equal(manifest.version, "0.60.0");
-assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V378");
+assert.equal(manifest.name, "LiveStream Recorder Bridge V379");
+assert.equal(manifest.version, "0.61.0");
+assert.equal(manifest.action.default_title, "LiveStream Recorder Bridge V379");
 
 for (const stage of ['"play"', '"seeking"', '"seeked"', '"ratechange"']) {
   assert.ok(playerState.includes(stage), "player state observer includes " + stage);

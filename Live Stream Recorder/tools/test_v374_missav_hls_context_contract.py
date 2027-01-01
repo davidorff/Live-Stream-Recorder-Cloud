@@ -16,9 +16,9 @@ HLS_CONTEXT = (ROOT / "hls_browser_context.py").read_text(encoding="utf-8")
 class V374MissavHlsContextContractTests(unittest.TestCase):
     def test_versioned_app_and_bridge_manifest(self):
         # This V374 contract suite also runs against cumulative successor overlays.
-        if 'APP_VERSION = "V378"' in APP:
-            expected_name = "LiveStream Recorder Bridge V378"
-            expected_version = "0.60.0"
+        if 'APP_VERSION = "V379"' in APP:
+            expected_name = "LiveStream Recorder Bridge V379"
+            expected_version = "0.61.0"
         elif 'APP_VERSION = "V377"' in APP:
             expected_name = "LiveStream Recorder Bridge V377"
             expected_version = "0.59.0"

@@ -92,7 +92,7 @@ from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "V378"
+APP_VERSION = "V379"
 WEBRTC_BRIDGE_PROTOCOL = "lsr-webrtc-owner-poll-v308"
 APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 
@@ -2299,10 +2299,26 @@ def _hls_http_status_from_exception_v368(error):
             if 100 <= status <= 599:
                 return status
         current = getattr(current, "reason", None) or getattr(current, "__cause__", None)
-    # The dedicated engine's safe summary uses the stable token "http-NNN".
-    # Only the numeric token is returned; raw exception text is never logged here.
-    match = re.search(r"(?i)\bhttp[- ](\d{3})\b", str(error or ""))
-    return int(match.group(1)) if match else 0
+    # The dedicated engine's safe summary normally uses "http-NNN". Also
+    # recognize typed-wrapper summaries and explicit status fields, without
+    # treating arbitrary three-digit numbers (or URLs) as HTTP status codes.
+    text = str(error or "")[:1200]
+    patterns = (
+        r"(?i)\bhttp[- ](\d{3})\b",
+        r"(?i)\bhttp(?:\s+error|error|exception)?\s*[: ]\s*(\d{3})\b",
+        r"(?i)\bmanifest-http-unexpected-status-(\d{3})\b",
+        r"(?i)\bstatus\s*[=: ]\s*(\d{3})\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            try:
+                status = int(match.group(1))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if 100 <= status <= 599:
+                return status
+    return 0
 
 
 def _sha256_file(path, chunk_size=1024 * 1024):
@@ -18815,7 +18831,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(user_agent, str):
                 user_agent = ""
             else:
-                user_agent = user_agent[:1024] if not any(ch in user_agent for ch in "\\r\\n") else ""
+                user_agent = user_agent[:1024] if not any(ch in user_agent for ch in "\r\n") else ""
             user_agent_context_source = str(obj.get("user_agent_context_source") or "unknown").strip().lower()
             if user_agent_context_source not in {
                 "main-world", "isolated-frame", "exact-webrequest", "registered-frame",
@@ -18841,7 +18857,7 @@ class Handler(BaseHTTPRequestHandler):
                 _profile_host = (urlsplit(url).hostname or "").lower()
                 _profile_cookie_host = str(obj.get("cookie_host") or "").strip().lower()
                 hls_diag(
-                    "HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378", url,
+                    "HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V379", url,
                     f"tab_id={detected_tab_id}; frame_id={detected_frame_id}; "
                     f"document_id_present={bool(frame_document_id)}; "
                     f"referer_present={bool(referer)}; origin_present={bool(origin)}; "
@@ -39477,7 +39493,17 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
         if not rec["stop_event"].is_set() and not SHARED.closing and not self.closing:
             preflight_started = time.perf_counter()
             preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)
-            if not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 400:
+            preflight_http_status_v379 = _hls_http_status_from_exception_v368(preflight_detail)
+            emit(
+                "HLS_DISK_INITIAL_PREFLIGHT_CLASSIFIED_V379",
+                capture_url,
+                f"success={bool(preflight_ok)}; http_status={preflight_http_status_v379}; "
+                f"detail_type={str(preflight_detail).split(':', 1)[0][:48] if preflight_detail else 'none'}; "
+                f"stop_requested={bool(rec['stop_event'].is_set())}; "
+                f"retry_403_eligible={bool(not preflight_ok and preflight_http_status_v379 == 403)}; "
+                "exception_text_logged=False; signed_query_logged=False",
+            )
+            if not preflight_ok and preflight_http_status_v379 == 400:
                 emit(
                     "HLS_DISK_INITIAL_HTTP_400_CONTEXT_REFRESH_WAIT_V368",
                     capture_url,
@@ -39522,9 +39548,9 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                         "reason=no-newer-same-stream-browser-request-context; "
                         "retry_not_attempted=True; output_bytes=0",
                     )
-            elif not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 403:
+            elif not preflight_ok and preflight_http_status_v379 == 403:
                 emit(
-                    "HLS_DISK_INITIAL_HTTP_403_CONTEXT_REFRESH_WAIT_V378",
+                    "HLS_DISK_INITIAL_HTTP_403_CONTEXT_REFRESH_WAIT_V379",
                     capture_url,
                     "status=403; retry_budget=1; output_bytes=0; "
                     "wait_seconds=5.0; retry_only_with_newer_same_player_same_stream_browser_context=True",
@@ -39543,7 +39569,7 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                             )
                         )
                         emit(
-                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_V378",
+                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_V379",
                             capture_url,
                             f"attempt=1; same_logical_stream=True; "
                             f"referer_present={bool(session_context.get('referer'))}; "
@@ -39556,17 +39582,25 @@ if($reused) { 'REUSED:' + $focusResult } else { 'OPENED' }
                         preflight_ok, preflight_detail = probe_fresh_live_source(initial=True)
                     else:
                         emit(
-                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V378",
+                            "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V379",
                             capture_url,
                             "reason=refreshed_context_url_invalid; retry_not_attempted=True; output_bytes=0",
                         )
                 else:
                     emit(
-                        "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V378",
+                        "HLS_DISK_INITIAL_HTTP_403_CONTEXT_RETRY_SKIPPED_V379",
                         capture_url,
                         "reason=no-newer-same-player-same-stream-browser-context; "
                         "retry_not_attempted=True; output_bytes=0",
                     )
+            if not preflight_ok and preflight_http_status_v379 not in {400, 403}:
+                emit(
+                    "HLS_DISK_INITIAL_CONTEXT_RETRY_NOT_APPLICABLE_V379",
+                    capture_url,
+                    f"http_status={preflight_http_status_v379}; "
+                    f"stop_requested={bool(rec['stop_event'].is_set())}; "
+                    "retry_not_attempted=True; reason=status-not-400-or-403",
+                )
             emit(
                 "HLS_DISK_INITIAL_PREFLIGHT_RESULT",
                 f"success={preflight_ok}; elapsed_ms={max(0, int((time.perf_counter() - preflight_started) * 1000))}; "

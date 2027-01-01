@@ -15,11 +15,11 @@ MANIFEST = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(enco
 
 class V378MissavPreRegistrationTests(unittest.TestCase):
     def test_versions(self):
-        self.assertIn('APP_VERSION = "V378"', APP)
-        self.assertIn('const HLS_BRIDGE_VERSION = "V378"', BACKGROUND)
-        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.60.0"', BACKGROUND)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V378")
-        self.assertEqual(MANIFEST["version"], "0.60.0")
+        self.assertIn('APP_VERSION = "V379"', APP)
+        self.assertIn('const HLS_BRIDGE_VERSION = "V379"', BACKGROUND)
+        self.assertIn('const HLS_BRIDGE_MANIFEST_VERSION = "0.61.0"', BACKGROUND)
+        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V379")
+        self.assertEqual(MANIFEST["version"], "0.61.0")
 
     def test_pre_registration_gate_is_user_selected_and_exactly_scoped(self):
         start = BACKGROUND.index("function v350ShouldObserveNetwork(details)")
@@ -65,20 +65,20 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn('browser_request_context_source:"exact-webrequest-pre-registration"', block)
 
     def test_recording_activation_refresh_uses_the_authenticated_frame_cookie_scope(self):
-        start = BACKGROUND.index("function refreshMissavManifestContextForRecordingFrameV378(")
+        start = BACKGROUND.index("function refreshMissavManifestContextForRecordingFrameV379(")
         end = BACKGROUND.index("\nfunction v350ScanTab", start)
         block = BACKGROUND[start:end]
         self.assertIn("tab_id:Number(tabId), frame_id:Number(frameId)", block)
-        self.assertIn('document_id:String(documentId || "").slice(0,256)', block)
+        self.assertIn("document_id:doc", block)
         self.assertIn("withCandidateCookieContext(row.url, context", block)
         self.assertIn("row.refresh_attempts || 0) >= 3", block)
         self.assertIn("now - Number(row.last_refresh_at) < 5000", block)
-        self.assertIn("refreshMissavManifestContextForRecordingFrameV378(", BACKGROUND)
+        self.assertIn("refreshMissavManifestContextForRecordingFrameV379(", BACKGROUND)
         self.assertIn("if(row.recording_active){", BACKGROUND)
         self.assertNotIn("cookie_value=", APP)
 
     def test_initial_http_403_retries_only_once_with_newer_same_player_context(self):
-        start = APP.index('elif not preflight_ok and _hls_http_status_from_exception_v368(preflight_detail) == 403:')
+        start = APP.index('elif not preflight_ok and preflight_http_status_v379 == 403:')
         end = APP.index('emit(\n                "HLS_DISK_INITIAL_PREFLIGHT_RESULT"', start)
         block = APP[start:end]
         self.assertIn("retry_budget=1", block)
@@ -90,7 +90,7 @@ class V378MissavPreRegistrationTests(unittest.TestCase):
         self.assertIn("retry_not_attempted=True", block)
 
     def test_python_reports_context_provenance_without_sensitive_values(self):
-        self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V378", APP)
+        self.assertIn("HLS_BROWSER_REQUEST_CONTEXT_PROFILE_V379", APP)
         self.assertIn("pre_registration_context={pre_registration_context}", APP)
         self.assertIn("request_header_names=", APP)
         self.assertIn("header_values_logged=False", APP)

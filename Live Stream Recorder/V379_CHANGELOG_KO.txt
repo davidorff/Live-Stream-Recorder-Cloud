@@ -1,0 +1,31 @@
+Live Stream Recorder V379 변경사항
+================================
+
+기준: V378 (e0b6c816642e83503a0e5dc33bb929539eb11147)
+
+1. Edge User-Agent 보존 오류 수정
+- Python 입력 검증이 문자열 "\r\n"의 역슬래시 문자까지 검사하던 오류를 실제 CR/LF 검사로 수정했습니다.
+- 일반적인 Edge/Chromium User-Agent는 유지하고 실제 줄바꿈 포함 값만 거부합니다.
+
+2. 사전 검증된 HLS 매니페스트의 프레임 등록 후 재전달
+- Missav 페이지에서 #EXTM3U 본문으로 확인한 c.surrit.com 매니페스트 후보의 제한된 메타데이터를 탭/프레임/문서/전체 URL/page identity로 묶어 90초 동안 메모리에만 보관합니다.
+- 플레이어 프레임 등록이 매니페스트 감지보다 늦으면, 정확히 동일한 프레임/문서/페이지의 등록이 확인된 후 해당 후보를 다시 전달합니다.
+- 녹화 활성화 전에는 Cookie 조회를 하지 않습니다. 녹화 활성화 후 같은 프레임/문서 범위에서만 최대 3회, 5초 간격으로 exact manifest Cookie context를 보완합니다.
+- TS 조각과 광고 MP4는 후보 캐시에 저장하거나 매니페스트로 승격하지 않습니다.
+
+3. 일시정지/탐색/재생속도 계측 경로 복구
+- 격리 세계 브리지가 play/seeking/seeked/ratechange 이벤트를 필터링하던 문제를 수정했습니다.
+- playback_rate/default_playback_rate를 브리지와 background까지 전달합니다.
+- 이벤트 감지 전용이며 video.play/pause/currentTime을 호출하거나 수정하지 않습니다.
+
+4. HTTP 403 초기 사전검사 계측
+- HTTP 오류 문자열/엔진 상태 토큰에서 숫자 상태 코드만 엄격히 식별하도록 보강했습니다.
+- 초기 preflight 성공/상태/403 재시도 적격 여부와 retry 미실행 분류를 민감 정보 없이 기록합니다.
+- 동일 플레이어/동일 논리 스트림의 더 최신 브라우저 컨텍스트가 확인될 때만 403 재시도 1회를 수행합니다. 없는 컨텍스트를 임의 생성하거나 반복 요청하지 않습니다.
+
+보존 사항
+- V247/V372/V373 HLS 처리, Dedicated Worker, RAM ledger, MP4 Writer, PTS/DTS 및 gap 기록, 원본 스트림 복사 정책 유지.
+- 재인코딩/타임스탬프 변경 없음. MSE/SourceBuffer 페이로드 녹화, CDP debugger, 광고/TS 오인식 없음.
+- Cookie/Authorization/서명 URL 쿼리/미디어 페이로드 로그 기록 없음.
+
+실제 Windows Edge에서 HTTP 403 해소 및 최종 MP4 재생은 Cloud 테스트만으로 검증할 수 없으며 사용자 환경 확인이 필요합니다.

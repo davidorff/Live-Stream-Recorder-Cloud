@@ -63,6 +63,12 @@ const requestContext = new Map();
 const missavManifestRequestContextV377 = new Map();
 const MISSAV_MANIFEST_CONTEXT_TTL_V377_MS = 90 * 1000;
 const MISSAV_MANIFEST_CONTEXT_MAX_V377 = 192;
+// V379 keeps only verified #EXTM3U candidate metadata so a frame registration
+// that arrives just after body detection can replay the exact manifest row.
+// Signed URLs are memory-only; cookies are never stored in this cache.
+const missavVerifiedManifestCandidatesV379 = new Map();
+const MISSAV_VERIFIED_MANIFEST_TTL_V379_MS = 90 * 1000;
+const MISSAV_VERIFIED_MANIFEST_MAX_V379 = 96;
 const observedMediaHints = new Map();
 const observedDashFrameContexts = new Map();
 const dashResourceContextPosted = new Map();
@@ -621,6 +627,101 @@ function pruneMissavManifestRequestContextV377(now = Date.now()) {
     missavManifestRequestContextV377.delete(missavManifestRequestContextV377.keys().next().value);
   }
 }
+function missavVerifiedManifestCandidateKeyV379(tabId, frameId, documentId, url) {
+  return [String(tabId), String(frameId), String(documentId), String(url)].join("\n");
+}
+function pruneMissavVerifiedManifestCandidatesV379(now = Date.now()) {
+  for (const [key, row] of missavVerifiedManifestCandidatesV379) {
+    if (!row || now - Number(row.seen_at || 0) > MISSAV_VERIFIED_MANIFEST_TTL_V379_MS) {
+      missavVerifiedManifestCandidatesV379.delete(key);
+    }
+  }
+  while (missavVerifiedManifestCandidatesV379.size > MISSAV_VERIFIED_MANIFEST_MAX_V379) {
+    missavVerifiedManifestCandidatesV379.delete(missavVerifiedManifestCandidatesV379.keys().next().value);
+  }
+}
+function rememberMissavVerifiedManifestCandidateV379({tabId,frameId,documentId,url,pageUrl,mime,sourceType,context}) {
+  try {
+    const parsed = new URL(String(url || ""));
+    const pageIdentity = missavManifestPageIdentityV378(pageUrl);
+    const host = parsed.hostname.toLowerCase();
+    const doc = String(documentId || "").slice(0,256);
+    if (parsed.protocol !== "https:" ||
+        !(host === "c.surrit.com" || host.endsWith(".c.surrit.com")) ||
+        !pageIdentity || !doc || !Number.isInteger(tabId) || tabId < 0 ||
+        !Number.isInteger(frameId) || frameId < 0 ||
+        String(sourceType || "") !== "manifest-body-hls") return false;
+    const safe = context && typeof context === "object" ? context : {};
+    const key = missavVerifiedManifestCandidateKeyV379(tabId,frameId,doc,parsed.href);
+    const now = Date.now();
+    missavVerifiedManifestCandidatesV379.set(key, {
+      tab_id:tabId, frame_id:frameId, document_id:doc,
+      url:parsed.href, host, page_url_identity:pageIdentity,
+      page_url:String(pageUrl).slice(0,4096).split("?")[0].split("#")[0],
+      referer:validWebUrl(safe.referer) ? String(safe.referer).slice(0,4096).split("?")[0] : "",
+      origin:validWebUrl(safe.origin) ? String(safe.origin).slice(0,2048) : "",
+      user_agent:safeMissavUserAgentV377(safe.user_agent),
+      user_agent_context_source:String(safe.user_agent_context_source || "unknown").slice(0,40),
+      request_headers:safe.request_headers && typeof safe.request_headers === "object" ? {...safe.request_headers} : {},
+      mime:String(mime || "application/vnd.apple.mpegurl").slice(0,128),
+      source_type:"manifest-body-hls", body_verified:true,
+      seen_at:now, replayed_after_register:false,
+      refresh_attempts:0, last_refresh_at:0
+    });
+    pruneMissavVerifiedManifestCandidatesV379(now);
+    return true;
+  } catch (_) { return false; }
+}
+function replayMissavVerifiedManifestCandidatesAfterFrameRegisterV379(tabId,frameId,documentId,frameRow) {
+  try {
+    if (!frameRow) return 0;
+    const pageUrl = String(frameRow.page_url || "");
+    const pageIdentity = missavManifestPageIdentityV378(pageUrl);
+    const doc = String(documentId || "").slice(0,256);
+    if (!pageIdentity || !doc || frameRow.document_id !== doc) return 0;
+    const now = Date.now();
+    let replayed = 0;
+    for (const row of missavVerifiedManifestCandidatesV379.values()) {
+      if (!row || row.body_verified !== true || row.source_type !== "manifest-body-hls" ||
+          Number(row.tab_id) !== Number(tabId) || Number(row.frame_id) !== Number(frameId) ||
+          String(row.document_id || "") !== doc || row.page_url_identity !== pageIdentity ||
+          now - Number(row.seen_at || 0) > MISSAV_VERIFIED_MANIFEST_TTL_V379_MS ||
+          row.replayed_after_register === true) continue;
+      const registeredUa = safeMissavUserAgentV377(frameRow.user_agent);
+      const cachedUa = safeMissavUserAgentV377(row.user_agent);
+      const useCachedMainWorld = cachedUa && ["main-world","isolated-frame"].includes(row.user_agent_context_source);
+      const context = {
+        tab_id:Number(tabId), frame_id:Number(frameId), document_id:doc,
+        page_url:pageUrl,
+        referer:row.referer || pageUrl,
+        origin:row.origin || (()=>{try{return new URL(pageUrl).origin;}catch(_){return "";}})(),
+        user_agent:useCachedMainWorld ? cachedUa : (registeredUa || cachedUa),
+        user_agent_context_source:useCachedMainWorld ? row.user_agent_context_source :
+          (registeredUa ? "registered-frame" : (cachedUa ? row.user_agent_context_source : "unavailable")),
+        browser_request_context_source:"same-document-fallback",
+        pre_registration_context:true,
+        request_headers:row.request_headers && typeof row.request_headers === "object" ? {...row.request_headers} : {},
+        cookie:"", cookie_host:"", observer_source:"verified-manifest-response-body"
+      };
+      const details = {
+        url:row.url, tabId:Number(tabId), frameId:Number(frameId), documentUrl:pageUrl,
+        initiator:context.origin, documentId:doc, type:"xmlhttprequest", method:"GET",
+        requestId:"v379-frame-replay-" + now.toString(36)
+      };
+      row.replayed_after_register = true;
+      row.last_replay_at = now;
+      // No Cookie lookup here: this replay only refreshes non-secret context.
+      void sendDetected(details,context,"hls",{
+        mime:row.mime, source_type:"manifest-body-hls", body_verified:true,
+        context_replay_source:"frame-registration"
+      });
+      replayed++;
+      if (replayed >= 4) break;
+    }
+    return replayed;
+  } catch (_) { return 0; }
+}
+
 function missavManifestPageIdentityV378(raw) {
   try {
     const page = new URL(String(raw || ""));
@@ -2185,7 +2286,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ...(contextFallbackFields.length ? {response_context_fallback:"same-document-nonsecret", response_context_fallback_fields:contextFallbackFields} : {}),
         observer_source:"verified-manifest-response-body"
       };
-      withCandidateCookieContext(url, context, readyContext => {
+      if (missavVerifiedScopes.has(observerScope)) {
+        rememberMissavVerifiedManifestCandidateV379({
+          tabId, frameId, documentId:requestDocumentId, url, pageUrl,
+          mime, sourceType, context
+        });
+      }
+      withCandidateCookieContext(url, {
+        ...context, tab_id:tabId, frame_id:frameId,
+        document_id:requestDocumentId
+      }, readyContext => {
         void sendDetected(syntheticDetails, readyContext, protocol, {
           mime, source_type:sourceType, body_verified:true
         });
@@ -2306,6 +2416,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       buffered_end_seconds:bounded(d.buffered_end_seconds,86400),
       video_width:bounded(d.video_width,16384,true),
       video_height:bounded(d.video_height,16384,true),
+      playback_rate:bounded(d.playback_rate,16),
+      default_playback_rate:bounded(d.default_playback_rate,16),
       tab_id:tabId,
       frame_id:frameId
     };
@@ -2624,6 +2736,13 @@ async function v350RegisterMediaFrame(message,sender,sendResponse) {
         return;
       }
     }
+    const replayedVerifiedManifests = replayMissavVerifiedManifestCandidatesAfterFrameRegisterV379(
+      tabId, frameId, documentId, row
+    );
+    if (replayedVerifiedManifests > 0) {
+      console.info("LiveStream Recorder: replayed " + replayedVerifiedManifests +
+        " exact body-verified Missav HLS manifest candidate(s) after frame registration");
+    }
     chrome.tabs.sendMessage(tabId,{
       type:"LSR_MEDIA_OBSERVER_SCOPE_FRAME_ENABLED_V350",
       tab_id:tabId,frame_id:frameId,document_id:documentId
@@ -2634,60 +2753,55 @@ async function v350RegisterMediaFrame(message,sender,sendResponse) {
     sendResponse({ok:false,reason:"player-frame-registration-failed"});
   }
 }
-function refreshMissavManifestContextForRecordingFrameV378(tabId, frameId, documentId, frameRow) {
+function refreshMissavManifestContextForRecordingFrameV379(tabId, frameId, documentId, frameRow) {
   try {
     if (!frameRow || frameRow.recording_active !== true) return 0;
     const pageUrl = String(frameRow.page_url || "");
     const pageIdentity = missavManifestPageIdentityV378(pageUrl);
-    if (!pageIdentity) return 0;
-    const pageOriginIdentity = missavManifestPageIdentityV378(new URL(pageUrl).origin + "/");
+    const doc = String(documentId || "").slice(0,256);
+    if (!pageIdentity || !doc || frameRow.document_id !== doc) return 0;
     const now = Date.now();
     let queued = 0;
-    for (const row of missavManifestRequestContextV377.values()) {
-      if (!row || Number(row.tab_id) !== Number(tabId) ||
-          Number(row.frame_id) !== Number(frameId) ||
+    for (const row of missavVerifiedManifestCandidatesV379.values()) {
+      if (!row || row.body_verified !== true || row.source_type !== "manifest-body-hls" ||
+          Number(row.tab_id) !== Number(tabId) || Number(row.frame_id) !== Number(frameId) ||
+          String(row.document_id || "") !== doc || row.page_url_identity !== pageIdentity ||
           !(row.host === "c.surrit.com" || String(row.host || "").endsWith(".c.surrit.com")) ||
-          now - Number(row.seen_at || 0) > MISSAV_MANIFEST_CONTEXT_TTL_V377_MS ||
-          ![pageIdentity, pageOriginIdentity].includes(row.page_url_identity)) continue;
-      if (Number(row.last_refresh_at || 0) && now - Number(row.last_refresh_at) < 5000) continue;
-      if (Number(row.refresh_attempts || 0) >= 3) continue;
+          now - Number(row.seen_at || 0) > MISSAV_VERIFIED_MANIFEST_TTL_V379_MS ||
+          Number(row.refresh_attempts || 0) >= 3 ||
+          (Number(row.last_refresh_at || 0) && now - Number(row.last_refresh_at) < 5000)) continue;
       row.last_refresh_at = now;
       row.refresh_attempts = Math.min(3, Number(row.refresh_attempts || 0) + 1);
-      const cachedUserAgent = safeMissavUserAgentV377(row.user_agent);
-      const registeredUserAgent = safeMissavUserAgentV377(frameRow.user_agent);
-      const useExactHeaderUserAgent = cachedUserAgent &&
-        String(row.user_agent_context_source || "") === "exact-webrequest";
-      const refreshedUserAgent = useExactHeaderUserAgent ? cachedUserAgent : (registeredUserAgent || cachedUserAgent);
-      const refreshedUserAgentSource = useExactHeaderUserAgent ? "exact-webrequest" :
-        (registeredUserAgent ? "registered-frame" : String(row.user_agent_context_source || "unavailable"));
+      const registeredUa = safeMissavUserAgentV377(frameRow.user_agent);
+      const cachedUa = safeMissavUserAgentV377(row.user_agent);
+      const useCachedMainWorld = cachedUa && ["main-world","isolated-frame"].includes(row.user_agent_context_source);
       const context = {
-        tab_id:Number(tabId), frame_id:Number(frameId),
-        document_id:String(documentId || "").slice(0,256),
+        tab_id:Number(tabId), frame_id:Number(frameId), document_id:doc,
         page_url:pageUrl,
-        referer:validWebUrl(row.referer) ? row.referer : pageUrl,
-        origin:validWebUrl(row.origin) ? row.origin : new URL(pageUrl).origin,
-        user_agent:refreshedUserAgent,
-        user_agent_context_source:refreshedUserAgentSource,
-        browser_request_context_source:String(row.browser_request_context_source || "exact-webrequest-pre-registration"),
+        referer:row.referer || pageUrl,
+        origin:row.origin || (()=>{try{return new URL(pageUrl).origin;}catch(_){return "";}})(),
+        user_agent:useCachedMainWorld ? cachedUa : (registeredUa || cachedUa),
+        user_agent_context_source:useCachedMainWorld ? row.user_agent_context_source :
+          (registeredUa ? "registered-frame" : (cachedUa ? row.user_agent_context_source : "unavailable")),
+        browser_request_context_source:"same-document-fallback",
         pre_registration_context:true,
         request_headers:row.request_headers && typeof row.request_headers === "object" ? {...row.request_headers} : {},
         cookie:"", cookie_host:"", observer_source:"verified-manifest-response-body"
       };
       const details = {
-        url:row.url, tabId:Number(tabId), frameId:Number(frameId),
-        documentUrl:pageUrl, initiator:new URL(pageUrl).origin,
-        documentId:String(documentId || "").slice(0,256),
-        type:"xmlhttprequest", method:"GET",
-        requestId:"verified-manifest-refresh-" + now.toString(36)
+        url:row.url, tabId:Number(tabId), frameId:Number(frameId), documentUrl:pageUrl,
+        initiator:context.origin, documentId:doc, type:"xmlhttprequest", method:"GET",
+        requestId:"v379-active-refresh-" + now.toString(36)
       };
+      // Cookie collection is now permitted because the exact owner frame is active.
       withCandidateCookieContext(row.url, context, readyContext => {
         try {
           void sendDetected(details, {
             ...readyContext,
             observer_source:"verified-manifest-response-body"
           }, "hls", {
-            mime:String(row.mime || "application/vnd.apple.mpegurl"),
-            source_type:"manifest-body-hls", body_verified:true
+            mime:row.mime, source_type:"manifest-body-hls", body_verified:true,
+            context_replay_source:"recording-activation"
           });
         } catch (_) {}
       });
@@ -2763,7 +2877,7 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
       if(row.recording_active){
         row.inactive_successes=0;
         row.expires_at=Date.now()+V350_MEDIA_SCOPE_TTL_MS;
-        const refreshedCandidates = refreshMissavManifestContextForRecordingFrameV378(
+        const refreshedCandidates = refreshMissavManifestContextForRecordingFrameV379(
           tabId, frameId, documentId, row
         );
         if (refreshedCandidates > 0) {
@@ -3138,8 +3252,8 @@ function requestContextFingerprint(requestInfo = {}) {
 }
 
 const HLS_BRIDGE_FAILURE_KEY = "lsr_hls_bridge_delivery_failures_v243";
-const HLS_BRIDGE_VERSION = "V378";
-const HLS_BRIDGE_MANIFEST_VERSION = "0.60.0";
+const HLS_BRIDGE_VERSION = "V379";
+const HLS_BRIDGE_MANIFEST_VERSION = "0.61.0";
 let hlsBridgeDeliveryQueue = Promise.resolve();
 
 function createBridgeDetectionId() {

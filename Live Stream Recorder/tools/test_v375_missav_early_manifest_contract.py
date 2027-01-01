@@ -14,9 +14,9 @@ MANIFEST = json.loads((ROOT / "edge_extension" / "manifest.json").read_text(enco
 
 class V375EarlyManifestContractTests(unittest.TestCase):
     def test_versioned_app_and_manifest(self):
-        self.assertIn('APP_VERSION = "V378"', APP)
-        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V378")
-        self.assertEqual(MANIFEST["version"], "0.60.0")
+        self.assertIn('APP_VERSION = "V379"', APP)
+        self.assertEqual(MANIFEST["name"], "LiveStream Recorder Bridge V379")
+        self.assertEqual(MANIFEST["version"], "0.61.0")
         matches = [
             row for row in MANIFEST["content_scripts"]
             if "missav_manifest_early_main.js" in row.get("js", [])

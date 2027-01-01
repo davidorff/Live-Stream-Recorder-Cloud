@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LiveStream Recorder Bridge V378",
-  "version": "0.60.0",
-  "description": "V378 observes selected Missav manifest requests before player registration and adds passive play/seek diagnostics without changing playback.",
+  "name": "LiveStream Recorder Bridge V379",
+  "version": "0.61.0",
+  "description": "V379 replays exact verified Missav manifests after frame registration, fixes Edge User-Agent validation, and forwards passive play/seek/rate diagnostics.",
   "permissions": [
     "webRequest",
     "storage",
@@ -107,7 +107,7 @@
     "128": "icons/normal128.png"
   },
   "action": {
-    "default_title": "LiveStream Recorder Bridge V378",
+    "default_title": "LiveStream Recorder Bridge V379",
     "default_icon": {
       "16": "icons/normal16.png",
       "32": "icons/normal32.png",

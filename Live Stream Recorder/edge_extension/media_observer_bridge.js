@@ -950,7 +950,8 @@
       };
       const stages = new Set([
         "initial","loadstart","loadedmetadata","loadeddata","canplay","playing",
-        "waiting","stalled","suspend","abort","emptied","error","pause"
+        "waiting","stalled","suspend","abort","emptied","error","pause",
+        "play","seeking","seeked","ratechange"
       ]);
       const kinds = new Set(["http","blob","srcobject","empty","other"]);
       const extensions = new Set([
@@ -983,7 +984,9 @@
           buffered_ranges:bounded(raw.buffered_ranges,64,true),
           buffered_end_seconds:bounded(raw.buffered_end_seconds,86400),
           video_width:bounded(raw.video_width,16384,true),
-          video_height:bounded(raw.video_height,16384,true)
+          video_height:bounded(raw.video_height,16384,true),
+          playback_rate:bounded(raw.playback_rate,16),
+          default_playback_rate:bounded(raw.default_playback_rate,16)
         }
       }, () => { void chrome.runtime.lastError; });
     } catch (_) {}

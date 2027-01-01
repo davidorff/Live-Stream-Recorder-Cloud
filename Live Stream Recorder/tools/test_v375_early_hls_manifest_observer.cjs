@@ -112,6 +112,18 @@ test("Fetch HLS body is verified and only URL metadata is emitted", async()=>{
   assert.equal(JSON.stringify(message).includes("#EXT-X-TARGETDURATION"),false);
 });
 
+test("audio/x-mpegurl MIME is accepted as HLS", async()=>{
+  const h=harness();
+  const response=fakeResponse("https://c.surrit.com/path/audio-mime","audio/x-mpegurl",
+    "#EXTM3U\n#EXT-X-TARGETDURATION:6\n");
+  h.setFetch(()=>Promise.resolve(response));
+  await h.window.fetch("https://c.surrit.com/path/audio-mime");
+  await flush();
+  assert.equal(h.posted.length,1);
+  assert.equal(h.posted[0].candidate.body_verified,true);
+  assert.equal(h.posted[0].candidate.protocol,"hls");
+});
+
 test("extensionless text playlist is detected before media-frame registration", async()=>{
   const h=harness();
   const response=fakeResponse("https://c.surrit.com/p/opaque","text/plain",

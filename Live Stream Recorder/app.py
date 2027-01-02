@@ -73,7 +73,7 @@ from hls_diagnostic_compaction import (
     diagnostic_compaction_schema_v348,
 )
 from hls_diagnostic_policy_v367 import BrowserPlayerNetworkLogDietV367
-from hls_diagnostic_policy_v380 import FailurePreservingLogDietV380
+from hls_diagnostic_policy_v381 import FailurePreservingLogDietV381
 from hls_runtime_policy_v366 import (
     EVIDENCE_CLEANUP_INTERVAL_SECONDS_V366,
     EVIDENCE_TTL_SECONDS_V366,
@@ -99,7 +99,7 @@ APP_TITLE = f"Live Stream Recorder {APP_VERSION}"
 # This policy changes only diagnostic-file writes. Browser events, caches, detection
 # and recording continue to run for every request.
 _BROWSER_PLAYER_NETWORK_LOG_DIET_V367 = BrowserPlayerNetworkLogDietV367()
-_DIAGNOSTIC_LOG_DIET_V380 = FailurePreservingLogDietV380()
+_DIAGNOSTIC_LOG_DIET_V381 = FailurePreservingLogDietV381()
 
 def _ytdlp_failed_stage_preservation_reason(
     recorder_state, *, stage_exists, stage_payload_scan_ok, stage_payload_bytes
@@ -4454,7 +4454,7 @@ def hls_diag(event, stream_url="", detail="", context_url=""):
             url_context += " | page_or_referer=" + sanitize_diagnostic_url(context_url)
         diag_timestamp = now_text()
         try:
-            log_records = _DIAGNOSTIC_LOG_DIET_V380.process(
+            log_records = _DIAGNOSTIC_LOG_DIET_V381.process(
                 event_text, safe_detail, diag_timestamp, host=host, epoch=time.time()
             )
         except Exception:
@@ -45618,7 +45618,7 @@ def main():
             pass
         try:
             # Flush one-minute diagnostic summaries before the final APP_EXIT line.
-            for summary_event, summary_detail, _summary_timestamp, _summary_host in _DIAGNOSTIC_LOG_DIET_V380.flush():
+            for summary_event, summary_detail, _summary_timestamp, _summary_host in _DIAGNOSTIC_LOG_DIET_V381.flush():
                 hls_diag(summary_event, "", summary_detail)
         except Exception:
             pass

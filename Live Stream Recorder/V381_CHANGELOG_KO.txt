@@ -1,0 +1,45 @@
+Live Stream Recorder V381 - Failure-Preserving Browser Log Diet
+=================================================================
+
+기준선
+------
+V380 branch: work/lsr-v380-failure-preserving-log-diet-20270102
+V380 commit: e57e0435060b723146ee933dce9c42914c64cf64
+기준 앱 표시 버전은 V379를 유지한다. 이번 변경은 진단 파일 기록 정책만 개선한다.
+
+목표
+----
+정상 브라우저 네트워크/플레이어의 반복 로그를 추가로 줄이되, 오류·실패 및
+성공 확인의 첫 발생 로그는 즉시 개별 기록한다.
+
+변경
+----
+- BROWSER_PLAYER_NETWORK의 network-error, HTTP 4xx/5xx, 타임아웃, 비정상 error를
+  V371 집계 경로에서 제외하고 원본 한 줄씩 기록한다. net::ERR_BLOCKED_BY_CLIENT도
+  이벤트마다 개별 보존한다.
+- 일반 JSON/HTML XHR 완료와 JavaScript 정적 리소스 응답 중 제한된 정상 성공만 집계한다.
+- 안전한 네트워크 그룹도 첫 관측은 즉시 원본으로 기록하고 반복분만 1분 요약한다.
+- Worker source 후보 저장, 브라우저 컨텍스트 갱신, 요청 시작 미관측, document ID 누락/불일치,
+  media/manifest/segment 응답은 개별 원본으로 보존한다.
+- BROWSER_PLAYER_STATE는 playing/canplay/loadeddata의 정상 상태만 제한적으로 압축한다.
+  각 분류/분의 첫 이벤트는 즉시 기록하며 동일 상태 반복만 요약한다.
+- waiting, pause, seeking, ended, media error 및 불완전 컨텍스트 상태는 개별 기록한다.
+- frame registration은 document ID가 존재하고 일치하는 accepted 이벤트만 대상으로 하며
+  V371의 첫 identity 개별 기록 동작을 유지한다.
+- 건강한 WebRTC audio RTP heartbeat만 집계한다. stalled/mute/track/error 상태는 원본 보존한다.
+- 그룹 용량 초과와 정책 예외는 신규 입력을 원본 개별 기록으로 fail-open 처리한다.
+
+불변/금지
+---------
+- 이벤트 생성·전달, Observer, Timer, polling, network hook, Worker, 캐시 업데이트 변경 없음.
+- HLS 감지/후보 저장/브라우저 컨텍스트, 재시도, 동시성, 녹화/복구/병합/MP4 Writer 변경 없음.
+- RAM ledger/buffer, 세그먼트 처리, PTS/DTS, 메모리 보호장치 변경 없음.
+- MSE/Worker payload capture, CDP/chrome.debugger, FFmpeg remux/re-encode 변경 없음.
+- URL 쿼리, Cookie, Authorization, token, 키, 헤더 실제 값, 미디어 payload 기록 금지.
+- main/stable 브랜치 수정 없음.
+
+검증 범위
+---------
+Cloud workflow에서 V381 정책 단위 테스트, V380 heartbeat 회귀 테스트,
+V374-V379 Missav 컨텍스트/Manifest 계약, HLS 엔진 V247/V372/V373/Worker 회귀를 실행한다.
+Windows/Edge 실기기 녹화는 Cloud CI만으로 검증할 수 없으므로 별도 사용자 확인 대상이다.

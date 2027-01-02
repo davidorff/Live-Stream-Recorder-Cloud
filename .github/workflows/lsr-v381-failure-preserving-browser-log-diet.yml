@@ -1,0 +1,136 @@
+name: LSR V381 Failure-Preserving Browser Log Diet
+
+on:
+  push:
+    branches:
+      - work/lsr-v381-browser-log-diet-failure-preservation-20270102
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lsr-v381-log-diet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build-source-overlay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout experimental branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+
+      - name: Set up Python and Node.js
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run V381 browser log policy, V380 heartbeat regression, V374-V379 contracts and HLS engine regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "Live Stream Recorder"
+          export PYTHONPATH="$PWD"
+          python -m py_compile app.py hls_diagnostic_policy_v367.py hls_diagnostic_policy_v371.py hls_diagnostic_policy_v380.py hls_diagnostic_policy_v381.py tools/test_v380_failure_preserving_log_diet.py tools/test_v381_failure_preserving_browser_log_diet.py
+          python -m unittest tools.test_v380_failure_preserving_log_diet tools.test_v381_failure_preserving_browser_log_diet -v
+          python -m py_compile tools/test_v374_missav_hls_context_contract.py tools/test_v375_missav_early_manifest_contract.py tools/test_v376_blob_worker_manifest_contract.py tools/test_v377_missav_browser_context_contract.py tools/test_v378_missav_prereg_context_contract.py tools/test_v379_missav_context_replay_contract.py
+          node --check edge_extension/background.js
+          node --check edge_extension/media_observer_bridge.js
+          node --check edge_extension/player_state_diagnostics_main.js
+          node --check edge_extension/player_network_trace_bridge.js
+          node --check edge_extension/missav_manifest_early_main.js
+          node --check edge_extension/blob_worker_webcrypto_metadata_main.js
+          python tools/test_v374_missav_hls_context_contract.py
+          python tools/test_v375_missav_early_manifest_contract.py
+          python tools/test_v376_blob_worker_manifest_contract.py
+          python tools/test_v377_missav_browser_context_contract.py
+          python tools/test_v378_missav_prereg_context_contract.py
+          python tools/test_v379_missav_context_replay_contract.py
+          node tools/test_v374_hls_response_context_fallback.cjs
+          node tools/test_v375_early_hls_manifest_observer.cjs
+          node tools/test_v376_blob_worker_hls_manifest.cjs
+          node tools/test_v377_missav_browser_context.cjs
+          node tools/test_v378_missav_prereg_context.cjs
+          node tools/test_v379_missav_context_replay.cjs
+          python -m unittest hls_engine.tests.test_v247_fragment_duration_recovery hls_engine.tests.test_v372_manifest_gap_recovery hls_engine.tests.test_v373_live_manifest_retry hls_engine.tests.test_worker_roundtrip -v
+
+      - name: Build source overlay and SHA-256
+        shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          TARGET_SHA: ${{ github.sha }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, os, zipfile
+          root = Path("Live Stream Recorder")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          name = "LiveStream-Recorder-V381-Failure-Preserving-Browser-Log-Diet-Source-Overlay.zip"
+          archive = temp / name
+          allow = [
+            "app.py", "hls_diagnostic_policy_v367.py", "hls_diagnostic_policy_v371.py",
+            "hls_diagnostic_policy_v380.py", "tools/test_v380_failure_preserving_log_diet.py",
+            "hls_diagnostic_policy_v381.py", "tools/test_v381_failure_preserving_browser_log_diet.py",
+            "edge_extension/background.js", "edge_extension/media_observer_bridge.js",
+            "edge_extension/player_state_diagnostics_main.js", "edge_extension/player_network_trace_bridge.js",
+            "edge_extension/missav_manifest_early_main.js", "edge_extension/blob_worker_webcrypto_metadata_main.js",
+            "edge_extension/manifest.json", "hls_engine/disk_chain.py", "hls_engine/engine.py",
+            "hls_engine/tests/test_v247_fragment_duration_recovery.py",
+            "hls_engine/tests/test_v372_manifest_gap_recovery.py",
+            "hls_engine/tests/test_v373_live_manifest_retry.py",
+            "hls_engine/tests/test_worker_roundtrip.py",
+            "tools/test_v374_hls_response_context_fallback.cjs", "tools/test_v374_missav_hls_context_contract.py",
+            "tools/test_v375_early_hls_manifest_observer.cjs", "tools/test_v375_missav_early_manifest_contract.py",
+            "tools/test_v376_blob_worker_hls_manifest.cjs", "tools/test_v376_blob_worker_manifest_contract.py",
+            "tools/test_v377_missav_browser_context.cjs", "tools/test_v377_missav_browser_context_contract.py",
+            "tools/test_v378_missav_prereg_context.cjs", "tools/test_v378_missav_prereg_context_contract.py",
+            "tools/test_v379_missav_context_replay.cjs", "tools/test_v379_missav_context_replay_contract.py",
+            "V379_CHANGELOG_KO.txt", "V380_CHANGELOG_KO.txt", "V381_CHANGELOG_KO.txt"
+          ]
+          report = (
+            "Live Stream Recorder V381 Cloud Test Report\n"
+            "==========================================\n"
+            f"Run: {os.environ['RUN_NUMBER']}\nCommit: {os.environ['TARGET_SHA']}\n"
+            "V381 browser/network failure preservation and first-milestone tests: PASS
+V380 heartbeat policy regression tests: PASS\n"
+            "V374-V379 Missav context and manifest contracts: PASS\n"
+            "HLS engine V247/V372/V373/Worker regression matrix: PASS\n"
+            "Windows Edge live recording: NOT TESTED\n"
+          )
+          (root / "V380_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
+          expected = {"Live Stream Recorder/" + p for p in allow + ["V380_TEST_REPORT_KO.txt"]}
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for p in allow + ["V380_TEST_REPORT_KO.txt"]:
+              f = root / p
+              if not f.is_file(): raise SystemExit("missing source: " + p)
+              z.write(f, ("Live Stream Recorder/" + p).replace("\\", "/"))
+          with zipfile.ZipFile(archive) as z:
+            if z.testzip(): raise SystemExit("ZIP CRC failure")
+            if set(z.namelist()) != expected: raise SystemExit("ZIP allowlist mismatch")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (temp / (name + ".sha256")).write_text(f"{digest}  {name}\n", encoding="ascii")
+          print("V381_SOURCE_SHA256=" + digest)
+          print("V381_SOURCE_BYTES=" + str(archive.stat().st_size))
+          print("V381_SOURCE_FILES=" + str(len(expected)))
+          PY
+
+      - name: Upload source overlay (1-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveStream-Recorder-V381-Source-Overlay
+          path: |
+            ${{ runner.temp }}/LiveStream-Recorder-V381-Failure-Preserving-Browser-Log-Diet-Source-Overlay.zip
+            ${{ runner.temp }}/LiveStream-Recorder-V381-Failure-Preserving-Browser-Log-Diet-Source-Overlay.zip.sha256
+          retention-days: 1
+          if-no-files-found: error

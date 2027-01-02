@@ -101,16 +101,16 @@ jobs:
             "Live Stream Recorder V381 Cloud Test Report\n"
             "==========================================\n"
             f"Run: {os.environ['RUN_NUMBER']}\nCommit: {os.environ['TARGET_SHA']}\n"
-            "V381 browser/network failure preservation and first-milestone tests: PASS
-V380 heartbeat policy regression tests: PASS\n"
+            "V381 browser/network failure preservation and first-milestone tests: PASS\n"
+            "V380 heartbeat policy regression tests: PASS\n"
             "V374-V379 Missav context and manifest contracts: PASS\n"
             "HLS engine V247/V372/V373/Worker regression matrix: PASS\n"
             "Windows Edge live recording: NOT TESTED\n"
           )
-          (root / "V380_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
-          expected = {"Live Stream Recorder/" + p for p in allow + ["V380_TEST_REPORT_KO.txt"]}
+          (root / "V381_TEST_REPORT_KO.txt").write_text(report, encoding="utf-8")
+          expected = {"Live Stream Recorder/" + p for p in allow + ["V381_TEST_REPORT_KO.txt"]}
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            for p in allow + ["V380_TEST_REPORT_KO.txt"]:
+            for p in allow + ["V381_TEST_REPORT_KO.txt"]:
               f = root / p
               if not f.is_file(): raise SystemExit("missing source: " + p)
               z.write(f, ("Live Stream Recorder/" + p).replace("\\", "/"))
